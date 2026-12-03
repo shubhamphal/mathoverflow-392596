@@ -1,0 +1,622 @@
+\documentclass[11pt,reqno]{amsart}
+
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[margin=1in]{geometry}
+\usepackage{microtype}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+
+\setlist[enumerate]{leftmargin=2.2em,itemsep=2pt,topsep=4pt}
+\setlist[itemize]{leftmargin=1.8em,itemsep=2pt,topsep=4pt}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+
+\theoremstyle{definition}
+\newtheorem{problem}[theorem]{Problem}
+
+\theoremstyle{remark}
+\newtheorem{remark}[theorem]{Remark}
+
+\raggedbottom
+\numberwithin{equation}{section}
+
+\newcommand{\leandecl}[1]{\texttt{\detokenize{#1}}}
+\newcommand{\diam}{\mathrm{diam}}
+\newcommand{\conv}{\mathrm{conv}}
+\newcommand{\intr}{\mathrm{int}}
+\newcommand{\dist}{\mathrm{dist}}
+\newcommand{\cross}{\mathrm{cross}}
+\newcommand{\lerp}{\mathrm{lerp}}
+
+\title[Equal-Diameter Triangulations of Convex Polygons]{Uniform Bounds and Exact Extremal Theory for\\Equal-Diameter Triangulations of Convex Polygons}
+
+\author{Shubham Milind Phal}
+\author{Gemini (Google DeepMind)}
+
+\subjclass[2020]{Primary 52B45, 52A10; Secondary 52A40, 52C15, 51M04.}
+\keywords{Equal-diameter triangulation, convex polygon, polygon dissection, Steiner vertex, angular density, extremal discrete geometry, Lean 4.}
+
+\begin{document}
+
+\begin{abstract}
+Let $P \subset \mathbb{R}^2$ be a strictly convex $n$-gon ($n \ge 3$), and define an \emph{equidiameter triangulation} of $P$ of size $m$ to be a dissection of $P$ into $m$ closed non-degenerate triangles with pairwise disjoint interiors, union $P$, and a common Euclidean diameter $r > 0$, allowing arbitrary Steiner vertices and arbitrary non-conforming edge junctions. Write $m_{\min}(P)$ for the least such $m$ and $f(n) = \sup_P m_{\min}(P)$ over all strictly convex $n$-gons $P$. Resolving a question posed by Nandakumar~R in May 2021 (MathOverflow~392596), we prove that $f(n)$ is finite for every $n \ge 3$ and satisfies the explicit polynomial bound $f(n) \le 704 n^3$. The upper bound combines a prescribed-diameter dissection theorem for individual triangles, yielding an incenter-fan bound of order $O(n^3)$ in the fat regime, with a two-sided flat-base chord-arch zipper at scale $r = \frac{2}{5n}\diam(P)$ giving the linear bound $m_{\min}(P) \le 64 n$ in the thin-slab regime where triangle-fan reductions diverge. On the lower-bound and classification side, we prove a non-conforming angular-density inequality $m \ge n - 2 + |S|$ for every triangle dissection with Steiner vertex set $S$, establish sharpness of $m_{\min}(P) \ge n - 2$ for all $n \ge 3$, determine the exact values $f(3) = 1$ and $f(4) = 4$, characterize all strictly convex quadrilaterals with $m_{\min}(P) = 2$, and prove that the integer quadrilateral $Q_4 = \conv\{(0,0),(8,0),(7,3),(6,5)\}$ satisfies $m_{\min}(Q_4) = 4$, refuting the Note~1 claim that three triangles always suffice for $n = 4$. For all $n \ge 5$ we construct parabolic-cap $n$-gons forcing $n - 3$ Steiner vertices and $f(n) \ge 2n - 5$; for all $n \ge 6$ we prove forced diameter collapse $r < \frac{4}{n-1}\diam(P)$ independent of $m$; and for non-convex simple quadrilaterals we show that $m_{\min}(Q)$ is always finite yet unbounded, demonstrating that convexity is indispensable already for $n = 4$. All results are formalized and mechanically verified in Lean~4 over Mathlib.
+\end{abstract}
+
+\maketitle
+
+\section{Introduction}\label{sec:intro}
+
+\subsection{Background and problem statement}\label{subsec:bg}
+
+Classical equidissection theory studies partitions of a planar polygon $P$ into triangles that equalize a prescribed geometric functional. For area, Monsky \cite{Mon70} proved that a square admits no dissection into an odd number of equal-area triangles, and Kasimatis \cite{Kas89} showed that a regular $n$-gon ($n \ge 5$) can be dissected into $m$ equal-area triangles if and only if $n$ divides $m$. For simultaneous equalization of area and perimeter across convex pieces, Nandakumar and Ramana Rao \cite{NR12} introduced fair-partition problems that stimulated extensive topological and geometric work. For structural conventions distinguishing face-to-face (conforming) triangulations from arbitrary interior-disjoint triangle dissections allowing T-junctions and Steiner points, see De~Loera, Rambau, and Santos \cite{DRS10}.
+
+When the equalized functional is the Euclidean diameter $\diam(T) = \sup_{x,y \in T} \|x - y\|_2$ of each triangle (equivalently, the maximum of its three side lengths), the existence theory takes a markedly different shape. Bezdek and Bisztriczky \cite{BB15} proved that every simple polygon $P \subset \mathbb{R}^2$ admits a positive threshold $r_0(P) > 0$ such that for every $r \in (0, r_0(P)]$, $P$ can be dissected into non-degenerate triangles all of Euclidean diameter $r$, while noting explicitly that their construction yields no uniform bound on the number of triangles needed; Jo\'os \cite{Joo17} subsequently extended this qualitative existence theorem to equal-diameter tetrahedralizations of three-dimensional polyhedra. In both results, $r_0(P)$ depends on the local metric geometry of $P$ (such as minimum altitudes and feature sizes), so the resulting triangle count diverges as a polygon degenerates to a thin needle of unit diameter even when its vertex count $n$ is fixed.
+
+On May~12, 2021 (edited May~18, 2021), Nandakumar~R \cite{Nan21} asked how any convex $n$-vertex polygon can be partitioned into the least number of equal-diameter triangles, and whether this minimum count is bounded solely as a function of $n$:
+
+\begin{problem}[Nandakumar~R \cite{Nan21}]\label{prob:main}
+For each integer $n \ge 3$, does there exist a finite integer $B(n)$, depending only on $n$ and independent of the shape and aspect ratio of $P$, such that every strictly convex $n$-gon $P \subset \mathbb{R}^2$ can be partitioned into $m$ non-degenerate closed triangles with pairwise disjoint interiors, union $P$, and a common positive Euclidean diameter, with $1 \le m \le B(n)$?
+\end{problem}
+
+In Notes~1--4 accompanying \cite{Nan21}, Nandakumar~R recorded four complementary remarks: Note~1 asserted that every convex quadrilateral can be partitioned into $2$ equal-diameter triangles (when $\diam(P)$ is a diagonal) or $3$ equal-diameter triangles (when $\diam(P)$ is a side), while asking for the worst-case minimum count as a function of $n$ (and observing a priori that existence for every convex $n$-gon was itself non-obvious); Note~2 contrasted the convex case with non-convex polygons---even quadrilaterals---in the analogous equal-perimeter dissection problem; Note~3 raised the companion equal-least-width and higher-dimensional questions; and Note~4 compared the problem with equal-area and equal-perimeter dissections while noting that a square admits dissections into arbitrarily many equal-diameter triangles. No edge-to-edge conformity, congruence, or equal-area restriction is imposed: any finite cover of $P$ by interior-disjoint non-degenerate closed triangles sharing a single diameter $r > 0$ is admissible.
+
+Equip $\mathbb{R}^2$ with the Euclidean norm $\|\cdot\|_2$ (\leandecl{Plane} in \texttt{Mathoverflow392596.lean}, namespace \leandecl{Mathoverflow392596}, \texttt{\#L48}). A subset $P \subset \mathbb{R}^2$ is a \emph{strictly convex $n$-gon} (\leandecl{IsConvexNGon}, \texttt{\#L52}) if $P = \conv(V)$ for a finite set $V \subset \mathbb{R}^2$ with $|V| = n$ in strictly convex position, meaning $v \notin \conv(V \setminus \{v\})$ for every $v \in V$. A subset $T \subset \mathbb{R}^2$ is a \emph{non-degenerate triangle} (\leandecl{IsNondegenerateTriangle}, \texttt{\#L58}) if $T = \conv\{a, b, c\}$ for non-collinear $a, b, c \in \mathbb{R}^2$. For $m \in \mathbb{N}$ and $r > 0$, $P$ admits an \emph{equidiameter triangulation of diameter $r$} and size $m$ (\leandecl{HasEquidiameterTriangulationOfDiam}, \texttt{\#L63}) if there exist non-degenerate triangles $T_0, \dots, T_{m-1}$ with pairwise disjoint interiors, union $\bigcup_{i=0}^{m-1} T_i = P$, and $\diam(T_i) = r$ for every $i$; omitting the fixed scale, $P$ admits an equidiameter triangulation of size $m$ (\leandecl{HasEquidiameterTriangulation}, \texttt{\#L72}) when such an $r > 0$ exists. The minimum size (\leandecl{minEquidiameterTriangles}, \texttt{\#L94}) and worst-case function (\leandecl{minimaxEquidiameterTriangles}, \texttt{\#L99}) are
+\begin{align*}
+m_{\min}(P) &= \inf\{m \in \mathbb{N} : P \text{ admits an equidiameter triangulation of size } m\}, \\
+f(n) &= \sup\{m_{\min}(P) : P \subset \mathbb{R}^2 \text{ is a strictly convex } n\text{-gon}\}.
+\end{align*}
+Every lower bound and impossibility theorem below holds in full non-conforming generality (allowing arbitrary Steiner vertices and arbitrary T-junctions), whereas every explicit finite-size witness in our small-$n$ classification is edge-to-edge conforming.
+
+\subsection{Summary of main results}\label{subsec:results}
+
+We resolve Problem~\ref{prob:main} affirmatively with an explicit cubic bound (and a linear bound in the thin-slab regime), refute Note~1 for convex quadrilaterals while establishing the exact value $f(4) = 4$, and determine sharp qualitative and quantitative phenomena for $m_{\min}(P)$, $f(n)$, the admissible diameter spectrum, and non-convex polygons. All Lean declarations named below reside in the namespace \leandecl{Mathoverflow392596}.
+
+\begin{theorem}[Prescribed-diameter spectra]\label{thm:spectrum}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(\leandecl{triangle_equidiameter_spectrum}, \texttt{\#L8347})} For every non-degenerate triangle $T \subset \mathbb{R}^2$ and every $r \in \mathbb{R}$, $T$ admits an equidiameter triangulation of diameter $r$ (into $m \ge 1$ triangles) if and only if $0 < r \le \diam(T)$. Moreover, whenever $0 < r \le \diam(T)$, one may choose
+\[
+1 \le m \le 11 \left\lceil \frac{\diam(T)}{2r} \right\rceil^2,
+\]
+and in particular $1 \le m \le 11$ whenever $\frac{1}{2}\diam(T) \le r \le \diam(T)$.
+\item \emph{(\leandecl{convex_ngon_equidiameter_spectrum}, \texttt{\#L8364})} For every integer $n \ge 3$ and every strictly convex $n$-gon $P \subset \mathbb{R}^2$, there exists $r_0 > 0$ (explicitly, the minimum diameter of the $n - 2$ triangles in a vertex fan of $P$) such that $P$ admits an equidiameter triangulation of diameter $r$ for every $r \in (0, r_0]$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Thin-slab and uniform polynomial bounds]\label{thm:upper}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(\leandecl{thin_convex_ngon_linear_upper_bound}, \texttt{\#L8392})} If $n \ge 3$, $P \subset \mathbb{R}^2$ is a strictly convex $n$-gon, and some unit vector $u \in \mathbb{R}^2$ satisfies $|\langle u, x - y \rangle| \le \diam(P) / (10 n)$ for all $x, y \in P$, then $P$ admits an equidiameter triangulation into $m$ triangles (of common diameter $r = \frac{2}{5n}\diam(P)$) with $1 \le m \le 64 n$.
+\item \emph{(\leandecl{convex_ngon_equidiameter_upper_bound}, \texttt{\#L8403}; \leandecl{mathoverflow_392596}, \texttt{\#L8411})} Every strictly convex $n$-gon $P \subset \mathbb{R}^2$ ($n \ge 3$) admits an equidiameter triangulation into $m$ triangles with
+\[
+1 \le m \le 704 n^3.
+\]
+In particular, Problem~\ref{prob:main} holds unconditionally with $B(n) = 704 n^3$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Universal lower bound and sharpness; \leandecl{convex_ngon_min_lower_bound_and_sharp}, \texttt{\#L8421}]\label{thm:lower}
+For every $n \ge 3$, every strictly convex $n$-gon $P$ and every equidiameter triangulation of $P$ into $m$ triangles (allowing arbitrary Steiner points and non-conforming T-junctions) satisfy $m \ge n - 2$. Conversely, for every $n \ge 3$ there exists a strictly convex $n$-gon $P$ with $m_{\min}(P) = n - 2$.
+\end{theorem}
+
+\begin{theorem}[Convex quadrilateral classification and refutation of Note~1]\label{thm:quad}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(\leandecl{convex_quadrilateral_two_iff}, \texttt{\#L8430})} A strictly convex $4$-gon $P = \conv\{v_0, v_1, v_2, v_3\}$ (in strict counterclockwise order) admits a $2$-triangle equidiameter triangulation if and only if either a diagonal realizes $\diam(P)$ ($\|v_0 - v_2\|_2 = \diam(P)$ or $\|v_1 - v_3\|_2 = \diam(P)$) or at least two distinct sides realize $\diam(P)$.
+\item \emph{(See Table~\ref{tab:lean}, \texttt{\#L8451})} Every strictly convex quadrilateral $P \subset \mathbb{R}^2$ satisfies $2 \le m_{\min}(P) \le 4$, whereas the integer strictly convex quadrilateral $Q_4 = \conv\{(0,0), (8,0), (7,3), (6,5)\}$ admits no equidiameter triangulation into $m \le 3$ triangles (even with arbitrary Steiner points and T-junctions) and therefore satisfies $m_{\min}(Q_4) = 4$, refuting Note~1 of \cite{Nan21}.
+\item \emph{(\leandecl{minimaxEquidiameterTriangles_three_and_four}, \texttt{\#L8479})} Consequently, $f(3) = 1$ and $f(4) = 4$.
+\end{enumerate}
+\end{theorem}
+
+\begin{theorem}[Steiner lower bound, diameter collapse, and necessity of convexity]\label{thm:extremal}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{(\leandecl{minimaxEquidiameterTriangles_bounds}, \texttt{\#L8515})} For every integer $n \ge 5$,
+\[
+2n - 5 \le f(n) \le 704 n^3.
+\]
+In particular, $f(n) > n - 2$ for every $n \ge 4$, so Steiner vertices are strictly necessary in the worst case for all $n \ge 4$.
+\item \emph{(\leandecl{convex_ngon_diameter_collapse}, \texttt{\#L8530})} For every integer $n \ge 6$, there exists a strictly convex $n$-gon $P_n$ such that every equidiameter triangulation of $P_n$ into any number $m$ of triangles of common diameter $r$ satisfies
+\[
+r < \frac{4}{n - 1}\,\diam(P_n).
+\]
+\item \emph{(\leandecl{nonconvex_simple_quadrilateral_unbounded}, \texttt{\#L8540})} Every non-convex simple quadrilateral $Q \subset \mathbb{R}^2$ (\leandecl{IsNonconvexSimpleQuadrilateral}, \texttt{\#L83}) admits a finite equidiameter triangulation, yet for every $M \in \mathbb{N}$ there exists a non-convex simple quadrilateral $Q$ with $m_{\min}(Q) \ge M$. Thus $\sup_Q m_{\min}(Q) = \infty$ already for simple quadrilaterals.
+\end{enumerate}
+\end{theorem}
+
+Table~\ref{tab:landscape} summarizes the resulting quantitative bounds across representative values of $n$.
+
+\begin{table}[ht]
+\centering
+\caption{Quantitative bounds for equal-diameter triangulations of strictly convex $n$-gons ($D = \diam(P)$).}\label{tab:landscape}
+\small
+\setlength{\tabcolsep}{4.6pt}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & $\min_P m_{\min}(P)$ & Lower bound on $f(n)$ & Thin bound $64 n$ & Upper bound on $f(n)$ & Collapse $r / D$ \\
+\midrule
+$3$  & $1$     & $1$ (exact) & $192$  & $1$ (exact) & none ($r = D$) \\
+$4$  & $2$     & $4$ (exact) & $256$  & $4$ (exact) & $< 1$ (e.g.\ $Q_4$) \\
+$5$  & $3$     & $5$         & $320$  & $88{,}000$  & $< 1$ \\
+$6$  & $4$     & $7$         & $384$  & $152{,}064$ & $< 4/5$ \\
+$8$  & $6$     & $11$        & $512$  & $360{,}448$ & $< 4/7$ \\
+$10$ & $8$     & $15$        & $640$  & $704{,}000$ & $< 4/9$ \\
+$n \ge 6$ & $n - 2$ & $2n - 5$ & $64 n$ & $704 n^3$ & $< 4/(n - 1)$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Proof architecture and main obstacles}\label{subsec:arch}
+
+Four distinct geometric obstacles govern Theorems~\ref{thm:spectrum}--\ref{thm:extremal}.
+
+\begin{enumerate}[label=(\arabic*)]
+\item \emph{The thin-needle singularity in the upper bound.} Splitting a convex $n$-gon $P$ of unit diameter into $n - 2$ vertex-fan triangles $\Delta_j$ and refining to $r \le \min_j \diam(\Delta_j)$ diverges whenever $P$ has a short edge of length $\varepsilon \ll 1$. Replacing the vertex fan by a radial fan from the incenter $O$ of the largest-altitude triangle over a diameter chord $[u, w]$ ($\|u - w\|_2 = 1$) keeps every radial triangle of diameter exceeding $1/(16 n)$ whenever the maximum altitude $H$ exceeds $1/(5n)$, giving $m \le n \cdot 11 (8n)^2 = 704 n^3$ at $r = 1/(16 n)$.
+
+In the complementary thin regime $H \le 1/(5n)$, no single radial fan avoids arbitrarily small triangles as $H \to 0$. We split $P$ along $[u, w]$ into upper and lower monotone arches of height at most $1/(5n) = r/2$ at scale $r = 2/(5n)$ and build a \emph{two-sided flat-base chord-arch zipper}: choosing an arch edge $e_s = [C_s, C_{s+1}]$ of horizontal span exceeding $1/n = \frac{5}{2} r$, we place an anchor $B_M = (x_M, 0)$ at its horizontal midpoint and two points $T_L, T_R \in e_s$ at exact distance $r$ from $B_M$, creating a central isosceles bridge $\Delta(B_M, T_R, T_L)$ and sweeping inward from both ends by quadrilateral slices of step at most $r/2$ (at most $4$ triangles each). A chord-slope monotonicity estimate ensures that the moving base foot $x + \sqrt{r^2 - y^2}$ never overshoots $x_M$ as $H \to 0$, giving $m \le 64 n$ uniformly.
+
+\item \emph{Prescribed-diameter splitting of arbitrary triangles.} For $r \in [D/2, D]$ ($D = \diam(T)$), triangles with one or two sides above $r$ split directly into at most $3$ or $7$ pieces. When all three sides lie in $(r, 2r)$, midpoint subdivision gives pieces of diameter $D/2 < r$ that are too small; instead, placing $p \in (a, b)$ and $q \in (a, c)$ at exact distance $r$ from the vertex $a$ opposite the shortest side enforces $\|p - q\|_2 \le r$ (whether $T$ is acute or obtuse) and peels off $\Delta(a, p, q)$ of diameter $r$, leaving two residual triangles with at least one short side and yielding at most $11$ triangles in total. For general $r \in (0, D]$, a $k \times k$ homothetic grid with $k = \lceil D/(2r) \rceil$ reduces to the top octave with at most $11 k^2$ triangles.
+
+\item \emph{Non-conforming angular density.} Because arbitrary T-junctions are permitted, planar-graph Euler counts do not apply directly. Instead, a compact interval-covering lemma on small circles $p + \varepsilon(\cos\theta, \sin\theta)$ shows that interior triangle angles incident to $p$ sum to at least the polygon angle $\alpha_i$ at $p = v_i$ and at least $\pi$ at every boundary or interior Steiner vertex $p \in S$ (using the semicircle opposite any single T-junction edge passing through $p$), immediately giving $n - 2 + |S| \le m$.
+
+\item \emph{Eliminating $3$-triangle dissections of $Q_4$ and forcing diameter collapse.} For $Q_4$, the squared vertex distances are $64 > 61 > 58 > 29 > 10 > 5$. Uniqueness of the diameter pair $\{A, B\}$ forces $r < 8$ and hence a Steiner vertex $S_0 = (x_s, 0) \in (A, B)$; for $m = 3$, the inequality $2 + |S| \le 3$ forbids all other Steiner vertices, leaving $[B, C]$, $[C, D]$, and $[D, A]$ unsplit, pinning $r = \sqrt{61}$ and $0 < x_s < 1/4$ with $\Delta(A, C, D)$ present, and forcing the triangle on $[A, S_0]$ to be $\Delta(A, S_0, D)$, whose interior intersects $\intr\,\Delta(A, C, D)$ at $(3, \frac{5}{2} - \frac{x_s}{20})$. For Theorem~\ref{thm:extremal}(2), a shallow parabolic arch over $x_i = 1 - i/(n - 1)$ propagates a rightward staircase invariant whenever $r \ge 4/(n - 1)$, eventually forcing a vertex with $x > 1$.
+\end{enumerate}
+
+\section{Planar preliminaries and polygon geometry}\label{sec:prelim}
+
+Identify \leandecl{Plane} (\texttt{EuclideanSpace R (Fin 2)}) with $\mathbb{R}^2$ via coordinates $x(p) = p_0$, $y(p) = p_1$, oriented cross product
+\[
+\cross(a, b, c) = (x(b) - x(a))(y(c) - y(a)) - (y(b) - y(a))(x(c) - x(a)),
+\]
+and affine interpolation $\lerp(a, b, t) = (1 - t)a + t b$. Three points $a, b, c$ are non-collinear if and only if $\cross(a, b, c) \ne 0$, in which case every $p \in \mathbb{R}^2$ has unique barycentric coordinates
+\[
+w_0 = \frac{\cross(b, c, p)}{\cross(a, b, c)}, \qquad
+w_1 = \frac{\cross(c, a, p)}{\cross(a, b, c)}, \qquad
+w_2 = \frac{\cross(a, b, p)}{\cross(a, b, c)}
+\]
+with $w_0 + w_1 + w_2 = 1$ and $p = w_0 a + w_1 b + w_2 c$. Setting $\Delta(a, b, c) = \conv\{a, b, c\}$, we have $p \in \Delta(a, b, c)$ if and only if $w_0, w_1, w_2 \ge 0$, and $p \in \intr\,\Delta(a, b, c)$ if and only if $w_0, w_1, w_2 > 0$. Consequently, any line through $u \ne v$ with $\cross(u, v, \cdot) \ge 0$ on the vertices of $T_1$ and $\cross(u, v, \cdot) \le 0$ on those of $T_2$ guarantees $\intr(T_1) \cap \intr(T_2) = \emptyset$.
+
+\begin{lemma}[Convex-hull diameter and similarity normalization]\label{lem:sim}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item For every nonempty finite set $V \subset \mathbb{R}^2$, $\diam(\conv(V)) = \max_{u, w \in V} \|u - w\|_2$. In particular, $\diam(\Delta(a, b, c)) = \max\{\|a - b\|_2, \|b - c\|_2, \|c - a\|_2\}$.
+\item For any distinct $u, w \in \mathbb{R}^2$ with $D = \|u - w\|_2 > 0$, there exists an invertible affine similarity $\Phi : \mathbb{R}^2 \to \mathbb{R}^2$ satisfying $\|\Phi(p) - \Phi(q)\|_2 = D^{-1}\|p - q\|_2$ for all $p, q$, $\Phi(u) = (0, 0)$, and $\Phi(w) = (1, 0)$. Pullback along $\Phi$ preserves strict convexity, triangle non-degeneracy, and disjointness of interiors while scaling all diameters by $D$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Since closed Euclidean balls are convex, two applications of convex-hull minimality give $\|x - y\|_2 \le \max_{u, w \in V} \|u - w\|_2$ for all $x, y \in \conv(V)$, while $V \subseteq \conv(V)$ gives equality. For~(2), take $e_1 = D^{-1}(w - u)$ and $e_2 = (-y(e_1), x(e_1))$; then $(e_1, e_2)$ is orthonormal and $\Phi(p) = D^{-1}(\langle p - u, e_1 \rangle, \langle p - u, e_2 \rangle)$ is an affine homeomorphism scaling Euclidean distances by $D^{-1}$.
+\end{proof}
+
+\begin{lemma}[Strict counterclockwise enumeration and half-plane characterization]\label{lem:ccw}
+Let $n \ge 3$. A set $P \subset \mathbb{R}^2$ satisfies \leandecl{IsConvexNGon}~$n$~$P$ if and only if there exists $v : \{0, \dots, n - 1\} \to \mathbb{R}^2$ such that $P = \conv\{v_0, \dots, v_{n-1}\}$ and $\cross(v_i, v_j, v_k) > 0$ whenever $0 \le i < j < k < n$. For any such enumeration, writing $i^{+} = (i + 1) \bmod n$:
+\begin{enumerate}[label=(\arabic*)]
+\item $\cross(v_i, v_{i^{+}}, v_k) > 0$ for every $k \notin \{i, i^{+}\}$, and $v$ is injective;
+\item $P = \{p \in \mathbb{R}^2 : \cross(v_i, v_{i^{+}}, p) \ge 0 \text{ for all } i\}$ and $\intr(P) = \{p \in \mathbb{R}^2 : \cross(v_i, v_{i^{+}}, p) > 0 \text{ for all } i\}$;
+\item the vertex fan $\Delta(v_0, v_{j+1}, v_{j+2})$ ($0 \le j < n - 2$) and, for any $O \in \intr(P)$, the radial fan $\Delta(O, v_i, v_{i^{+}})$ ($0 \le i < n$) each partition $P$ into positively oriented triangles with pairwise disjoint interiors;
+\item if finite sets $V, W \subset \mathbb{R}^2$ satisfy $|V| = |W|$, $\conv(V) = \conv(W)$, and $V$ is in strictly convex position, then $V = W$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+Given $V$ of size $n$ in strictly convex position, pick $v_0 \in V$ minimizing $y$ (and then $x$) and order $V \setminus \{v_0\}$ by $a \prec b \iff \cross(v_0, a, b) > 0$; transitivity follows from $y(a) \ge y(v_0)$ (with $x(a) > x(v_0)$ on ties), and $\cross(v_0, a, b) = 0$ is excluded by strict convexity. If $\cross(v_i, v_j, v_k) \le 0$ for some $0 < i < j < k$, combining with positivity against $v_0$ expresses $v_j \in \conv\{v_0, v_i, v_k\}$, contradicting strict convexity. Conversely, if $\cross(v_i, v_j, v_k) > 0$ for all $i < j < k$, cyclic sign symmetry gives~(1), and $\cross(v_{i^{-}}, v_{i^{+}}, \cdot)$ (where $i^{-} = (i + n - 1) \bmod n$) strictly separates $v_i$ from $V \setminus \{v_i\}$.
+
+In~(3), consecutive vertex-fan sectors are separated by the line $v_0 v_{j+2}$, and Carath\'eodory reduction on four points gives $P = \bigcup_{j=0}^{n-3} \Delta(v_0, v_{j+1}, v_{j+2})$ by induction on $n$. Part~(2) follows by locating any $p$ with all $\cross(v_i, v_{i^{+}}, p) \ge 0$ in a unique fan cone at $v_0$, where $\cross(v_{j+1}, v_{j+2}, p) \ge 0$ places $p \in \Delta(v_0, v_{j+1}, v_{j+2})$, together with openness and outward normal perturbation on edges for $\intr(P)$. For the radial fan around $O \in \intr(P)$, each ray $O + t(p - O)$ ($p \in P \setminus \{O\}$, $t \ge 1$) exits $P$ at the least ratio $t_i = \cross(v_i, v_{i^{+}}, O) / (\cross(v_i, v_{i^{+}}, O) - \cross(v_i, v_{i^{+}}, p)) \ge 1$, giving $p \in \Delta(O, v_i, v_{i^{+}})$ with disjoint interiors across distinct edges. For~(4), if some $v \in V$ lay outside $W$, expanding $v \in \conv(W)$ and each $w \in W \subseteq \conv(V)$ would yield $v \in \conv(V \setminus \{v\})$; hence $V \subseteq W$, and $|V| = |W|$ forces $V = W$.
+\end{proof}
+
+In constructive upper bounds we encode an $r$-dissection of $S \subset \mathbb{R}^2$ as a finite list of triples $(a_i, b_i, c_i)$ (\texttt{TriCut}) with $r > 0$, $\cross(a_i, b_i, c_i) \ne 0$, pairwise disjoint open triangles $\intr\,\Delta(a_i, b_i, c_i)$, union $S$, and $\diam(\Delta(a_i, b_i, c_i)) = r$ for all $i$; concatenation over interior-disjoint sets and isometric images preserve this structure and sum piece counts.
+
+\section{Prescribed-diameter dissections of triangles and fat polygons}\label{sec:fat}
+
+\subsection{Splitting a single triangle at any prescribed diameter}\label{subsec:tri}
+
+The core of Theorem~\ref{thm:spectrum}(1) is a universal $11$-triangle dissection in the top octave $r \in [\frac{1}{2}\diam(T), \diam(T)]$, organized into the regimes of Table~\ref{tab:tri}.
+
+\begin{table}[ht]
+\centering
+\caption{Case hierarchy and triangle budgets for Theorem~\ref{thm:spectrum}(1) ($D = \diam(T)$).}\label{tab:tri}
+\small
+\setlength{\tabcolsep}{4.5pt}
+\begin{tabular}{@{}lllr@{}}
+\toprule
+Regime & Side conditions & Cutting points & Bound \\
+\midrule
+Trivial & $\max\{\|ab\|, \|bc\|, \|ca\|\} = r$ & none & $1$ \\
+Midpoint & $r = D / 2$ & edge midpoints $M_a, M_b, M_c$ & $4$ \\
+One long (eq.) & $\|bc\| \in (r, 2r)$, $\|ab\| = r$, $\|ca\| \le r$ & $s \in (c, b)$, $\|cs\| = r$ & $2$ \\
+One long (strict) & $\|ab\| \in (r, 2r)$, $\|ac\|, \|bc\| < r$ & $q \in (c, a)$ ($\|bq\| = r$), then (eq.) & $3$ \\
+Two long & $r < \|ac\| \le \|ab\| < 2r$, $\|bc\| \le r$ & $p \in (a, b)$, $q$ or $q' \in (a, c)$ & $7$ \\
+Three long & $r < \|bc\| \le \|ac\| \le \|ab\| < 2r$ & apex cap $p \in (a, b)$, $q \in (a, c)$ & $11$ \\
+General $r \in (0, D]$ & $k = \lceil D / (2r) \rceil \ge 1$ & $k \times k$ grid refined cellwise & $11 k^2$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Two elementary metric relations control all chord cuts: for $t \in [0, 1]$, convexity yields $\|x - \lerp(y, z, t)\|_2 \le \max\{\|x - y\|_2, \|x - z\|_2\}$; and for any $s, t \in \mathbb{R}$, inner-product expansion yields the two-edge interpolation identity
+\begin{equation}\label{eq:lerp2}
+\|\lerp(a, b, s) - \lerp(a, c, t)\|_2^2
+  = s^2 \|a - b\|_2^2 + t^2 \|a - c\|_2^2
+    - s t \bigl(\|a - b\|_2^2 + \|a - c\|_2^2 - \|b - c\|_2^2\bigr).
+\end{equation}
+Moreover, whenever $\|x - y\|_2 < r < \|x - z\|_2$, the intermediate value theorem gives $t \in (0, 1)$ with $\|x - \lerp(y, z, t)\|_2 = r$.
+
+\begin{lemma}[Top-octave triangle splitting]\label{lem:octave}
+Let $T = \Delta(a, b, c)$ be non-degenerate with diameter $D = \diam(T)$, and let $r > 0$.
+\begin{enumerate}[label=(\arabic*)]
+\item If $\|b - c\|_2 < 2r$, $\|a - b\|_2 = r$, and $\|c - a\|_2 \le r$, then $T$ admits an $r$-dissection into at most $2$ triangles.
+\item If $r \le \|a - b\|_2 < 2r$, $\|a - c\|_2 \le r$, and $\|b - c\|_2 \le r$, then $T$ admits an $r$-dissection into at most $3$ triangles.
+\item If $r < \|a - c\|_2 \le \|a - b\|_2 < 2r$ and $\|b - c\|_2 \le r$, then $T$ admits an $r$-dissection into at most $7$ triangles.
+\item Whenever $D / 2 \le r \le D$, $T$ admits an $r$-dissection into $m$ triangles with $1 \le m \le 11$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) If $\|b - c\|_2 \le r$, $T$ itself has diameter $r$. Otherwise $r < \|b - c\|_2 < 2r$; put $s = \lerp(c, b, r / \|b - c\|_2) \in (c, b)$. Then $\|c - s\|_2 = r$, $\|s - b\|_2 = \|b - c\|_2 - r \in (0, r)$, and $\|a - s\|_2 \le \max\{\|a - c\|_2, \|a - b\|_2\} = r$, so $\Delta(c, s, a)$ and $\Delta(s, b, a)$ both have exact diameter $r$.
+
+(2) If $\|a - b\|_2 = r$ then $m = 1$; if $\|a - c\|_2 = r$ or $\|b - c\|_2 = r$ then~(1) gives $m \le 2$. Otherwise $\|a - c\|_2, \|b - c\|_2 < r < \|a - b\|_2 < 2r$; pick $q \in (c, a)$ with $\|b - q\|_2 = r$. Then $\Delta(c, q, b)$ has exact diameter $r$ ($1$ triangle) and $\Delta(q, a, b)$ splits into $2$ triangles by~(1), giving $3$ triangles.
+
+(3) From $\|b - c\|_2^2 \le r^2 < \|a - c\|_2^2$ and $(\|a - b\|_2 - \|a - c\|_2)^2 \ge 0$ we have $\|a - b\|_2 \|a - c\|_2 < \|a - b\|_2^2 + \|a - c\|_2^2 - \|b - c\|_2^2$. Set $s_p = r / \|a - b\|_2$, $s_q = r / \|a - c\|_2$ in $(0, 1)$, $p = \lerp(a, b, s_p)$, and $q = \lerp(a, c, s_q)$, so $\|a - p\|_2 = \|a - q\|_2 = r$ and $\|p - b\|_2, \|q - c\|_2 < r$. For every $t \in (0, s_q]$, putting $u = t \|a - c\|_2 \le r$ in \eqref{eq:lerp2} yields $\|p - \lerp(a, c, t)\|_2^2 < r^2 + u^2 - r u \le r^2$. Also $\|b - q\|_2 \le \max\{\|b - a\|_2, \|b - c\|_2\} < 2r$. If $\|b - q\|_2 \ge r$, partition $T = \Delta(a, p, q) \cup \Delta(p, b, q) \cup \Delta(q, c, b)$: the cap $\Delta(a, p, q)$ has diameter $r$, while $\Delta(p, b, q)$ and $\Delta(q, c, b)$ each split into at most $3$ triangles by~(2), totaling at most $7$. If $\|b - q\|_2 < r$, pick $q' = \lerp(a, c, t')$ with $t' \in (0, s_q)$ and $\|b - q'\|_2 = r$, and partition $T = \Delta(a, p, q') \cup \Delta(p, b, q') \cup \Delta(b, q', c)$: the first two have diameter $r$ and the third splits into at most $2$ triangles by~(1), totaling at most $4 \le 7$.
+
+(4) If $r = D / 2$, the edge midpoints $M_a, M_b, M_c$ decompose $T$ into four homothetic copies of scale $\pm 1/2$, each of diameter $D / 2 = r$. Otherwise $D / 2 < r \le D$; relabel so $\|b - c\|_2 \le \|a - c\|_2 \le \|a - b\|_2 = D < 2r$. If $\|a - c\|_2 \le r$ or $\|b - c\|_2 \le r$, parts (2)--(3) give $m \le 7$. Assume $r < \|b - c\|_2 \le \|a - c\|_2 \le \|a - b\|_2 < 2r$. Since $\|b - c\|_2^2 \le \|a - c\|_2^2$, we still have $\|a - b\|_2 \|a - c\|_2 \le \|a - b\|_2^2 + \|a - c\|_2^2 - \|b - c\|_2^2$, so with $p, q$ as in~(3) every $t \in (0, s_q]$ satisfies $\|p - \lerp(a, c, t)\|_2 \le r$, and $\|b - q\|_2 < 2r$. If $\|b - q\|_2 \ge r$, decompose $T = \Delta(a, p, q) \cup \Delta(p, b, q) \cup \Delta(q, c, b)$: $\Delta(a, p, q)$ uses $1$ triangle, $\Delta(p, b, q)$ at most $3$ by~(2), and $\Delta(q, c, b)$ (having short side $\|q - c\|_2 < r$) at most $3$ or $7$ by (2)--(3), for at most $11$ triangles. If $\|b - q\|_2 < r$, select $q' = \lerp(a, c, t')$ ($t' \in (0, s_q)$) with $\|b - q'\|_2 = r$; then $\Delta(a, p, q')$ and $\Delta(p, b, q')$ have diameter $r$, while $\Delta(b, q', c)$ has $\|b - q'\|_2 = r$ and $\|b - c\|_2, \|q' - c\|_2 < 2r$, hence splits into at most $7$ triangles by (1)--(3), for at most $9 \le 11$ triangles.
+\end{proof}
+
+\begin{lemma}[Homothetic barycentric grid]\label{lem:grid}
+For every non-degenerate triangle $T = \Delta(a, b, c)$ and integer $k \ge 1$, $T$ admits a $(\diam(T)/k)$-dissection into $k^2$ non-degenerate triangles.
+\end{lemma}
+
+\begin{proof}
+Set $g_{i, j} = a + \frac{i}{k}(b - a) + \frac{j}{k}(c - a)$ for $i, j \ge 0$ with $i + j \le k$. The $\binom{k+1}{2}$ upward cells $U_{i, j} = \Delta(g_{i, j}, g_{i+1, j}, g_{i, j+1})$ ($i + j + 1 \le k$) and $\binom{k}{2}$ downward cells $D_{i, j} = \Delta(g_{i+1, j+1}, g_{i, j+1}, g_{i+1, j})$ ($i + j + 2 \le k$) are translates of $\pm \frac{1}{k} T$, hence non-degenerate of diameter $\diam(T)/k$ and numbering $k^2$. In scaled barycentric coordinates $\{(u, v) : u, v \ge 0,\, u + v \le k\}$, the open cells $\{u > i,\, v > j,\, u + v < i + j + 1\}$ and $\{u < i + 1,\, v < j + 1,\, u + v > i + j + 1\}$ are pairwise disjoint, and clamping $(i, j) = (\min\{\lfloor u \rfloor, k - 1\}, \min\{\lfloor v \rfloor, k - 1\})$ assigns every point of the simplex to $U_{i, j}$ when $(u - i) + (v - j) \le 1$ and to $D_{i, j}$ otherwise.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:spectrum}]
+(1) Necessity of $0 < r \le \diam(T)$ follows from $T_0 \subseteq T$ when $m \ge 1$. For sufficiency, put $D = \diam(T)$ and $k = \lceil D / (2r) \rceil \ge 1$. If $k = 1$, then $r \in [D/2, D]$ and Lemma~\ref{lem:octave}(4) yields $1 \le m \le 11$. If $k \ge 2$, then $k - 1 < D / (2r) \le k$ and $k - 1 \ge k / 2$, so $D' = D / k$ satisfies $D' / 2 \le r < D'$; refining each of the $k^2$ cells from Lemma~\ref{lem:grid} by Lemma~\ref{lem:octave}(4) yields $1 \le m \le 11 k^2$.
+
+(2) Let $v_0, \dots, v_{n-1}$ be a strict counterclockwise enumeration of $P$ (Lemma~\ref{lem:ccw}), set $\Delta_j = \Delta(v_0, v_{j+1}, v_{j+2})$ for $0 \le j < n - 2$, and take $r_0 = \min_j \diam(\Delta_j) > 0$. For every $r \in (0, r_0]$, concatenating the $r$-dissections of $\Delta_0, \dots, \Delta_{n-3}$ from~(1) yields an $r$-dissection of $P$.
+\end{proof}
+
+\subsection{Radial fan and the fat-regime \texorpdfstring{$704 n^3$}{704 n\textasciicircum 3} bound}\label{subsec:fatfan}
+
+\begin{proposition}[Fat convex polygons]\label{prop:fat}
+Let $n \ge 3$ and let $P = \conv\{v_0, \dots, v_{n-1}\}$ be a strictly convex $n$-gon with $\diam(P) = 1$, $(0, 0) \in V$, $(1, 0) \in V$, and $|y(v_k)| > 1 / (5n)$ for some $k$. Then $P$ admits an equidiameter triangulation of diameter $r = 1 / (16 n)$ into $m$ triangles with $1 \le m \le 704 n^3$.
+\end{proposition}
+
+\begin{proof}
+Put $u_0 = (0, 0)$, $u_1 = (1, 0)$, $u_2 = v_k$, and $\Delta_0 = \Delta(u_0, u_1, u_2) \subseteq P$. Then $|\cross(u_0, u_1, u_2)| = |y(u_2)| > 1 / (5n)$ and the perimeter $L = \|u_0 - u_1\|_2 + \|u_1 - u_2\|_2 + \|u_2 - u_0\|_2$ satisfies $L \le 3$. The incenter
+\[
+O = \frac{\|u_1 - u_2\|_2\, u_0 + \|u_2 - u_0\|_2\, u_1 + \|u_0 - u_1\|_2\, u_2}{L}
+  \in \intr(\Delta_0) \subseteq \intr(P)
+\]
+has inradius $\rho = |\cross(u_0, u_1, u_2)| / L > 1 / (15 n) > 1 / (16 n)$, and the closed disk $\overline{B}(O, \rho)$ lies inside $\Delta_0 \subseteq P$ because $|\cross(u_a, u_b, z) - \cross(u_a, u_b, O)| \le \|u_b - u_a\|_2 \rho = |\cross(u_a, u_b, O)|$ whenever $\|z - O\|_2 \le \rho$. Partition $P$ into the $n$ radial triangles $T_i = \Delta(O, v_i, v_{i^{+}})$ (Lemma~\ref{lem:ccw}(3)). Since the line $v_i v_{i^{+}}$ avoids $\intr(P)$, its distance to $O$ is at least $\rho$, so $\max\{\|O - v_i\|_2, \|O - v_{i^{+}}\|_2\} \ge \rho$ and
+\[
+r = \frac{1}{16 n} < \rho \le \diam(T_i) \le \diam(P) = 1.
+\]
+As $\diam(T_i) / (2r) \le 8n \in \mathbb{N}$, Theorem~\ref{thm:spectrum}(1) dissects each $T_i$ into $1 \le m_i \le 11 (8n)^2 = 704 n^2$ triangles of diameter $r$; concatenating over $0 \le i < n$ gives $1 \le m \le 704 n^3$.
+\end{proof}
+
+\section{The two-sided chord-arch zipper and uniform upper bound}\label{sec:zipper}
+
+We now treat the normalized thin regime $|y(v_i)| \le 1 / (5n)$ ($\diam(P) = 1$, $(0, 0), (1, 0) \in V$) at the fixed diameter
+\[
+r = \frac{2}{5n}, \qquad \frac{r}{2} = \frac{1}{5n}.
+\]
+For every $y \in [0, r/2]$, we have $\sqrt{r^2 - y^2} \ge \frac{\sqrt{3}}{2}\, r > r / 2$; moreover, whenever $0 \le y_1, y_2 \le r / 2$, $x_1 < x_2$, and $|y_2 - y_1| \le x_2 - x_1$, setting $s_j = \sqrt{r^2 - y_j^2} > r / 2$ yields $s_1 - s_2 = (y_2^2 - y_1^2) / (s_1 + s_2) \le |y_2 - y_1| (y_1 + y_2) / (s_1 + s_2) \le |y_2 - y_1| \le x_2 - x_1$, giving the \emph{chord-slope monotonicity} bound
+\begin{equation}\label{eq:zipslope}
+x_1 + \sqrt{r^2 - y_1^2} \le x_2 + \sqrt{r^2 - y_2^2}.
+\end{equation}
+
+\subsection{Elementary zipper step and left-chain sweep}\label{subsec:zipstep}
+
+\begin{lemma}[Elementary left-zipper step]\label{lem:zipstep}
+Let $r > 0$, $x_M < 1$, and let $q_a, q_b \in \mathbb{R}^2$ satisfy $x(q_a) < x(q_b)$, $0 \le y(q_a) \le r/2$, $0 < y(q_b) \le r/2$, $\|q_b - q_a\|_2 \le r/2$, and $x(q_b) + \sqrt{r^2 - y(q_b)^2} \le x_M$. Given $x_b$ with $x(q_a) + \sqrt{r^2 - y(q_a)^2} \le x_b \le \min\{x(q_a) + r,\, x_M\}$, put $x_b' = \max\{x_b,\, x(q_b) + \sqrt{r^2 - y(q_b)^2}\}$. Then $x_b \le x_b' \le \min\{x(q_b) + r,\, x_M\}$, and for every convex set $P \subset \{z : y(z) \ge 0\}$ containing $q_a, q_b$ and $[0, 1] \times \{0\}$ with $\cross(q_a, q_b, z) \le 0$ for all $z \in P$, the slice
+\[
+S = \{z \in P : \cross(q_a, (x_b, 0), z) \ge 0 \text{ and } \cross(q_b, (x_b', 0), z) \le 0\}
+\]
+admits an $r$-dissection into $m$ triangles with $1 \le m \le 4$.
+\end{lemma}
+
+\begin{proof}
+Set $B = (x_b, 0)$ and $B' = (x_b', 0)$. Clearly $x_b \le x_b' \le \min\{x(q_b) + r, x_M\}$. Moreover, $\|q_a - B\|_2^2 = (x_b - x(q_a))^2 + y(q_a)^2 \in [r^2, \frac{5}{4} r^2]$, so $r \le \|q_a - B\|_2 \le \frac{\sqrt{5}}{2} r < 2r$, and $\|q_b - B\|_2 \le \|q_b - q_a\|_2 + \|q_a - B\|_2 \le \frac{1 + \sqrt{5}}{2} r < 2r$. Using $\cross(q_a, q_b, z) \le 0$ on $P$ (including $z = (1, 0)$), orientation analysis identifies $S = \Delta(q_a, B, q_b)$ when $x_b' = x_b$ and $S = \Delta(q_a, B, q_b) \cup \Delta(q_b, B, B')$ (interior-disjoint along $[q_b, B]$) when $x_b' > x_b$.
+
+If $x_b' = x_b$, then $x_b \ge x(q_b) + \sqrt{r^2 - y(q_b)^2}$, so $r \le \|q_b - B\|_2 < 2r$ alongside $r \le \|q_a - B\|_2 < 2r$ and $\|q_a - q_b\|_2 \le r/2 < r$. When $\|q_a - B\|_2 = r$ or $\|q_b - B\|_2 = r$, Lemma~\ref{lem:octave}(1) gives at most $2$ triangles; when both exceed $r$, placing $p \in (B, q_a)$ and $q \in (B, q_b)$ at distance $r$ from $B$ splits off $\Delta(B, p, q)$ of diameter $r$ and leaves a thin trapezoid of sides below $r$ and diagonals below $2r$ (specifically, following the two subcases of Lemma~\ref{lem:octave}(3) with $\|B - q_a\|_2, \|B - q_b\|_2 \le \frac{\sqrt{5}}{2} r$, one obtains at most $4$ triangles of diameter $r$).
+
+If $x_b' > x_b$, then $x_b' = x(q_b) + \sqrt{r^2 - y(q_b)^2}$, so $\|q_b - B'\|_2 = r$, $\|q_b - B\|_2 < r$, and $0 < x_b' - x_b \le (x(q_b) - x(q_a)) + (1 - \frac{\sqrt{3}}{2}) r \le (\frac{3}{2} - \frac{\sqrt{3}}{2}) r < r$. Thus $\Delta(q_b, B, B')$ has diameter $r$ ($1$ triangle) and $\Delta(q_a, B, q_b)$ splits into at most $3$ triangles by Lemma~\ref{lem:octave}(2), totaling at most $4$.
+\end{proof}
+
+\begin{lemma}[Left-chain sweep]\label{lem:zipchain}
+Let $P \subset \{z : y(z) \ge 0\}$ be convex with $[0, 1] \times \{0\} \subseteq P$, let $0 < r \le x_M < 1$, and let $g_0, \dots, g_m \in P$ ($m \ge 1$) satisfy $g_0 = (0, 0)$, $x(g_0) < \dots < x(g_m)$, $0 < y(g_i) \le r/2$ for $1 \le i \le m$, $\cross(g_i, g_{i+1}, z) \le 0$ for all $z \in P$,
+\[
+x(\lerp(g_i, g_{i+1}, t)) + \sqrt{r^2 - y(\lerp(g_i, g_{i+1}, t))^2} \le x_M
+  \qquad (0 \le i < m,\; t \in [0, 1]),
+\]
+and $x(g_m) + \sqrt{r^2 - y(g_m)^2} = x_M$. Then $\{z \in P : \cross(g_m, (x_M, 0), z) \le 0\}$ admits an $r$-dissection into $m_{\mathrm{left}}$ triangles with $1 \le m_{\mathrm{left}} \le 4(2 x(g_m) / r + 2m)$.
+\end{lemma}
+
+\begin{proof}
+Divide each segment $[g_i, g_{i+1}]$ into $K_i = \max\{1, \lceil 2\|g_{i+1} - g_i\|_2 / r \rceil\}$ equal parts of length at most $r/2$. Since $|y(g_{i+1}) - y(g_i)| \le r/2$, we have $\|g_{i+1} - g_i\|_2 \le (x(g_{i+1}) - x(g_i)) + r/2$ and hence $K_i \le 2(x(g_{i+1}) - x(g_i)) / r + 2$. Starting at $g_0 = (0, 0)$ with $x_{b, 0} = r$ (where $\cross(g_0, (r, 0), z) = r\, y(z) \ge 0$ on $P$) and iterating Lemma~\ref{lem:zipstep} across all $\sum_{i=0}^{m-1} K_i$ subsegments reaches the terminal foot $x_{b, \mathrm{end}} = x_M$ (bracketed between $x(g_m) + \sqrt{r^2 - y(g_m)^2} = x_M$ and $x_M$), using at most $4 \sum_{i=0}^{m-1} K_i \le 4(2 x(g_m) / r + 2m)$ triangles.
+\end{proof}
+
+\subsection{Symmetric upper-arch assembly and uniform upper bound}\label{subsec:archzip}
+
+\begin{proposition}[Upper-arch two-sided zipper]\label{prop:arch}
+Let $3 \le n$, $2 \le k < n$, and $r = 2 / (5n)$. Let $C_0, \dots, C_k \in \mathbb{R}^2$ satisfy $C_0 = (0, 0)$, $C_k = (1, 0)$, $x(C_0) < \dots < x(C_k)$, $0 < y(C_j) \le r / 2$ for $1 \le j < k$, and $\cross(C_i, C_j, C_\ell) < 0$ for $0 \le i < j < \ell \le k$. Then $P^{+} = \conv\{C_0, \dots, C_k\}$ admits an $r$-dissection into $m^{+}$ triangles with $1 \le m^{+} \le 4(5n + 2k + 2) + 2$.
+\end{proposition}
+
+\begin{proof}
+Since $\sum_{j=0}^{k-1} (x(C_{j+1}) - x(C_j)) = 1$ and $k < n$, the widest edge $e_s = [C_s, C_{s+1}]$ satisfies $\Delta x_s = x(C_{s+1}) - x(C_s) \ge 1 / k > 1 / n = \frac{5}{2} r$. Set $x_M = \frac{1}{2}(x(C_s) + x(C_{s+1}))$, $B_M = (x_M, 0)$, and $T_M = \frac{1}{2}(C_s + C_{s+1})$, so $x(C_s) + \frac{5}{4} r \le x_M \le x(C_{s+1}) - \frac{5}{4} r$ (giving $r \le x_M$ and $r \le 1 - x_M$). Because $k \ge 2$, we have $0 < y(T_M) \le r/2$, so $\|B_M - T_M\|_2 < r < \frac{5}{4} r \le \min\{\|B_M - C_s\|_2, \|B_M - C_{s+1}\|_2\}$. By continuity, choose $T_L = \lerp(C_s, C_{s+1}, u_L)$ ($u_L \in (0, 1/2)$) and $T_R = \lerp(C_s, C_{s+1}, u_R)$ ($u_R \in (1/2, 1)$) with $\|B_M - T_L\|_2 = \|B_M - T_R\|_2 = r$, so $x(T_L) < x_M < x(T_R)$, $0 < y(T_L), y(T_R) \le r/2$, $x(T_L) + \sqrt{r^2 - y(T_L)^2} = x_M$, and $(1 - x(T_R)) + \sqrt{r^2 - y(T_R)^2} = 1 - x_M$. Decompose $P^{+}$ into three interior-disjoint regions:
+\begin{enumerate}[label=(\arabic*)]
+\item The central bridge $\Delta(B_M, T_R, T_L)$ has $\|B_M - T_R\|_2 = \|B_M - T_L\|_2 = r$ and $\|T_R - T_L\|_2 < 2r$ (since $y(T_L), y(T_R) > 0$), so Lemma~\ref{lem:octave}(1) yields $1 \le m_{\mathrm{mid}} \le 2$ triangles.
+\item The left flank $\{z \in P^{+} : \cross(T_L, B_M, z) \le 0\}$ has upper chain $C_0, \dots, C_s, T_L$ ($s + 1$ edges). On $[C_i, C_{i+1}]$ ($i < s$), $x(q) + \sqrt{r^2 - y(q)^2} \le x(C_s) + r < x_M$; on $[C_s, T_L]$, the slope obeys $|y(C_{s+1}) - y(C_s)| \le r/2 < \frac{5}{2} r \le \Delta x_s$, so \eqref{eq:zipslope} gives $x(q) + \sqrt{r^2 - y(q)^2} \le x_M$. Lemma~\ref{lem:zipchain} gives $m_{\mathrm{left}} \le 4(2 x(T_L) / r + 2(s + 1))$.
+\item Reflecting the right flank $\{z \in P^{+} : \cross(B_M, T_R, z) \le 0\}$ across $x \mapsto 1 - x$ applies Lemma~\ref{lem:zipchain} to the $(k - s)$-edge chain from $C_k$ to $T_R$ with anchor $1 - x_M$, yielding $m_{\mathrm{right}} \le 4(2(1 - x(T_R)) / r + 2(k - s))$.
+\end{enumerate}
+Since $x(T_L) + (1 - x(T_R)) < 1$ and $2 / r = 5n$, summing gives $m^{+} \le 4(5n + 2(k + 1)) + 2$.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:upper}]
+Let $P$ be a strictly convex $n$-gon ($n \ge 3$) of diameter $D = \|p_1 - p_0\|_2 > 0$ ($p_0, p_1 \in V$, Lemma~\ref{lem:sim}(1)), and normalize by $\Phi$ (Lemma~\ref{lem:sim}(2)) so that $P' = \Phi(P)$ has diameter $1$ and counterclockwise vertices $v_0, \dots, v_{n-1}$ with $v_0 = (0, 0)$ and $v_\ell = (1, 0)$ ($1 \le \ell \le n - 1$).
+
+First assume $|y(v_i)| \le 1 / (5n)$ for all $i$. Every $v_i$ ($i \notin \{0, \ell\}$) satisfies $0 < x(v_i) < 1$, dividing $\partial P'$ into a lower chain of $k_L = \ell$ edges in $\{y \le 0\}$ and an upper chain of $k_U = n - \ell$ edges in $\{y \ge 0\}$ with $k_L + k_U = n$. If $k_L = 1$ (or symmetrically $k_U = 1$, after $y \mapsto -y$), Proposition~\ref{prop:arch} gives $m \le 4(5n + 2(n - 1) + 2) + 2 = 28 n + 2 \le 64 n$. If $k_L, k_U \ge 2$, applying Proposition~\ref{prop:arch} at the common scale $r = 2 / (5n)$ to both $P' \cap \{y \ge 0\}$ and the reflection of $P' \cap \{y \le 0\}$ gives
+\[
+m \le \bigl(4(5n + 2 k_L + 2) + 2\bigr) + \bigl(4(5n + 2 k_U + 2) + 2\bigr)
+  = 48 n + 20 \le 64 n
+\]
+since $n \ge 3$; pulling back by $\Phi$ yields common diameter $\frac{2}{5n} D$.
+
+For part~(1), let $(e_1, e_2)$ be the orthonormal frame with $e_1 = D^{-1}(p_1 - p_0)$. Since $\|u\|_2 = 1$ and $|\langle u, e_1 \rangle| = D^{-1}|\langle u, p_1 - p_0 \rangle| \le 1 / (10 n) \le 1 / 30$, we have $|\langle u, e_2 \rangle| \ge \sqrt{899 / 900} > 3 / 4$. Expanding $\Phi^{-1}(v_i) - p_0$ when $x(v_i) \le 1/2$ and $\Phi^{-1}(v_i) - p_1$ when $x(v_i) > 1/2$ gives $D |\langle u, e_2 \rangle| |y(v_i)| \le \frac{D}{10 n} + \frac{1}{2} \frac{D}{10 n} = \frac{3 D}{20 n}$, whence $|y(v_i)| \le \frac{1}{5n}$ for all $i$, so the normalized thin bound gives $1 \le m \le 64 n$.
+
+For part~(2), if $\max_i |y(v_i)| \le 1 / (5n)$ we get $1 \le m \le 64 n \le 704 n^3$, while if $|y(v_k)| > 1 / (5n)$ for some $k$, Proposition~\ref{prop:fat} gives $1 \le m \le 704 n^3$. Thus $B(n) = 704 n^3$ resolves Problem~\ref{prob:main}.
+\end{proof}
+
+\section{Angular density, universal lower bound, and parabolic caps}\label{sec:steiner}
+
+\subsection{The non-conforming Steiner-count inequality}\label{subsec:gaussbonnet}
+
+For nonzero $u, w \in \mathbb{R}^2$, set $\theta(u, w) = \arccos(\langle u, w \rangle / (\|u\|_2 \|w\|_2)) \in [0, \pi]$. The three interior angles of every non-degenerate triangle sum to $\pi$, and by induction over the vertex fan the interior angles $\alpha_i = \theta(v_{i^{+}} - v_i, v_{i^{-}} - v_i)$ of a strictly convex $n$-gon ($n \ge 3$) sum to $(n - 2)\pi$.
+
+\begin{lemma}[Interval cover and local arc inequality]\label{lem:arc}
+\leavevmode
+\begin{enumerate}[label=(\arabic*)]
+\item If $[A, B] \subseteq \bigcup_{k \in F} [a_k, b_k]$ with $F$ finite, $A \le B$, and $a_k \le b_k$, then $B - A \le \sum_{k \in F} (b_k - a_k)$.
+\item Let $T_k = \Delta(a_k, b_k, c_k)$ ($0 \le k < m$) be positively oriented triangles with pairwise disjoint interiors, let $p \in \mathbb{R}^2$, and write $\alpha_k(p)$ for the interior angle of $T_k$ at $p$ if $p \in \{a_k, b_k, c_k\}$ and $0$ otherwise. If $\varepsilon > 0$, $0 \le \theta_1 - \theta_0 \le \pi$, and $G \subseteq \{0, \dots, m - 1\}$ satisfy $p \in \{a_k, b_k, c_k\}$ for all $k \in G$ and $p + \varepsilon(\cos\theta, \sin\theta) \in \bigcup_{k \in G} T_k$ for all $\theta \in [\theta_0, \theta_1]$, then $\theta_1 - \theta_0 \le \sum_{k \in G} \alpha_k(p)$.
+\end{enumerate}
+\end{lemma}
+
+\begin{proof}
+(1) Induct on $|F|$; for $A < B$, pick $k_0 \in F$ with $A \in [a_{k_0}, b_{k_0}]$ maximizing $b_{k_0}$. If $b_{k_0} < B$, closedness of $\bigcup_{k \ne k_0} [a_k, b_k]$ shows it covers $[b_{k_0}, B]$, and induction closes the step. For~(2), each $T_k$ ($k \in G$) meets the arc $\{p + \varepsilon(\cos\theta, \sin\theta) : \theta \in [\theta_0, \theta_1]\}$ (of span at most $\pi$) in at most one closed subinterval of length at most $\alpha_k(p) \in (0, \pi)$, so~(1) applies.
+\end{proof}
+
+\begin{theorem}[Non-conforming Steiner-count inequality]\label{thm:steiner}
+Let $n \ge 3$, let $P = \conv\{v_0, \dots, v_{n-1}\}$ be a strictly convex $n$-gon, and let $T_k = \Delta(a_k, b_k, c_k)$ ($0 \le k < m$) be non-degenerate triangles with pairwise disjoint interiors and $\bigcup_{k=0}^{m-1} T_k = P$. For every finite subset $S \subset (\bigcup_{k=0}^{m-1} \{a_k, b_k, c_k\}) \setminus \{v_0, \dots, v_{n-1}\}$, one has
+\[
+n - 2 + |S| \le m.
+\]
+\end{theorem}
+
+\begin{proof}
+Orient every $T_k$ positively. For each $p \in \mathbb{R}^2$, pick $\delta_0(p) > 0$ below $\dist(p, T_k)$ for all $k$ with $p \notin T_k$.
+
+At a polygon vertex $p = v_i$, the nonnegative functional $\cross(v_i, v_{i^{+}}, \cdot) + \cross(v_{i^{-}}, v_i, \cdot)$ on $P$ vanishes solely at $v_i$, so every $T_k \ni v_i$ has $v_i$ as a vertex. For $\varepsilon < \min\{\delta_0(v_i), \dist(v_i, [v_{i^{+}}, v_{i^{-}}])\}$, the sector arc of length $\alpha_i \in (0, \pi)$ lies in $\Delta(v_i, v_{i^{+}}, v_{i^{-}}) \subseteq P$, so Lemma~\ref{lem:arc}(2) gives $\sum_{k=0}^{m-1} \alpha_k(v_i) \ge \alpha_i$.
+
+At a Steiner vertex $p \in S$, choose $k_0$ with $p \in \{a_{k_0}, b_{k_0}, c_{k_0}\}$; interior points of $T_{k_0}$ accumulate at $p$, so $p \notin \intr(T_k)$ for all $k$. If $p \in \partial P$, then $p$ lies in a unique open edge $(v_i, v_{i^{+}})$; no $T_k \subseteq P$ can contain $p$ in the relative interior of an edge (as that edge would align with $[v_i, v_{i^{+}}]$ and fill an inward half-disk meeting $\intr(T_{k_0})$), so Lemma~\ref{lem:arc}(2) on the inward semicircle of length $\pi$ gives $\sum_{k=0}^{m-1} \alpha_k(p) \ge \pi$. If $p \in \intr(P)$, take $\varepsilon < \delta_0(p)$ with $\overline{B}(p, \varepsilon) \subseteq P$: if some $T_{k_1}$ contains $p$ in an open edge $[u_{k_1}, w_{k_1}]$, then by interior disjointness (and the presence of $\intr(T_{k_0})$ near $p$) no triangle contains $p$ in an open edge while meeting the opposite open half-disk $\{\cross(u_{k_1}, w_{k_1}, \cdot) < 0\}$, so Lemma~\ref{lem:arc}(2) on the opposite semicircle of length $\pi$ gives $\sum_{k=0}^{m-1} \alpha_k(p) \ge \pi$; if no $T_k$ contains $p$ in an open edge, Lemma~\ref{lem:arc}(2) on $[0, \pi]$ again yields $\sum_{k=0}^{m-1} \alpha_k(p) \ge \pi$.
+
+Summing over the disjoint sets $V = \{v_0, \dots, v_{n-1}\}$ and $S$ gives
+\[
+(n - 2 + |S|)\pi = \sum_{i=0}^{n-1} \alpha_i + |S|\pi
+  \le \sum_{k=0}^{m-1} \sum_{p \in V \cup S} \alpha_k(p) \le m\pi,
+\]
+and dividing by $\pi > 0$ completes the proof.
+\end{proof}
+
+\begin{proof}[Proof of Theorem~\ref{thm:lower}]
+Taking $S = \emptyset$ in Theorem~\ref{thm:steiner} yields $m \ge n - 2$. For sharpness, set $v_0 = (0, 0)$ and $v_j = (\cos\theta_j, \sin\theta_j)$ with $\theta_j = \frac{(j - 1)\pi}{6(n - 1)} \in [0, \pi/6)$ for $1 \le j \le n - 1$. Then $\cross(v_i, v_j, v_k) > 0$ for all $0 \le i < j < k < n$, and each fan triangle $\Delta(v_0, v_j, v_{j+1})$ ($1 \le j \le n - 2$) has two unit sides and base $2\sin\frac{\pi}{12(n - 1)} < 1$, hence diameter $1$, giving $m_{\min}(P) = n - 2$.
+\end{proof}
+
+\subsection{Exposed-edge covering and the \texorpdfstring{$2n - 5$}{2n - 5} lower bound}\label{subsec:cap}
+
+\begin{lemma}[Exposed-edge covering]\label{lem:edge}
+Under the hypotheses of Theorem~\ref{thm:steiner}, for every polygon edge $e_i = [v_i, v_{i^{+}}]$ there exist $k \in \{0, \dots, m - 1\}$, $u_2 \in e_i \setminus \{v_i\}$, and $w \in P$ such that $T_k = \Delta(v_i, u_2, w)$. Moreover, for any segment $[p, q] \subseteq P$, if $\diam(T_k) = r$ for all $k$, then $\|q - p\|_2 \le m r$.
+\end{lemma}
+
+\begin{proof}
+By pigeonhole on $p_t = \lerp(v_i, v_{i^{+}}, 1 / (t + 2))$ ($t \in \mathbb{N}$) and closedness, some $T_k$ contains $v_i$ and two distinct points $p_{t_1}, p_{t_2} \in (v_i, v_{i^{+}})$. Since $\cross(v_i, v_{i^{+}}, \cdot) \ge 0$ on $T_k \subseteq P$ and vanishes on $[v_i, p_{t_1}]$, two vertices of $T_k$ lie on $e_i$ and equal $v_i$ and some $u_2 \in e_i \setminus \{v_i\}$. The second assertion follows by applying Lemma~\ref{lem:arc}(1) to the closed parameter intervals $\{t \in [0, 1] : \lerp(p, q, t) \in T_k\}$, each of length at most $r / \|q - p\|_2$.
+\end{proof}
+
+\begin{proposition}[Parabolic-cap lower bound]\label{prop:cap}
+For every integer $n \ge 5$, there exists a strictly convex $n$-gon $P_n$ with $m_{\min}(P_n) \ge 2n - 5$.
+\end{proposition}
+
+\begin{proof}
+Fix $n \ge 5$, put $\delta = \frac{1}{10 n^2}$ and $\varepsilon = \frac{\delta}{8}$, let $x_i = 1 - i\delta$ for $0 \le i \le n - 2$ and $x_{n-1} = 0$, and define $v_i = (x_i, \varepsilon x_i(1 - x_i))$. For $0 \le i < j < k < n$, $\cross(v_i, v_j, v_k) = \varepsilon(x_i - x_j)(x_j - x_k)(x_i - x_k) > 0$, so $P_n = \conv\{v_0, \dots, v_{n-1}\} \subset [0, 1] \times [0, \varepsilon]$ is a strictly convex $n$-gon containing $[(0, 0), (1, 0)]$.
+
+Let $T_0, \dots, T_{m-1}$ be an $r$-dissection of $P_n$. If $r \le \frac{1}{2n}$, Lemma~\ref{lem:edge} on $[(0, 0), (1, 0)]$ yields $1 \le m r \le m / (2n)$, so $m \ge 2n > 2n - 5$. Suppose $r > \frac{1}{2n}$. For each $0 \le j \le n - 3$, the cap edge $e_j = [v_j, v_{j+1}]$ satisfies $\|v_j - v_{j+1}\|_2 \le \delta + \varepsilon < \frac{1}{5 n^2} < r$, so Lemma~\ref{lem:edge} provides $T_{k_j} = \Delta(v_j, u_j, w_j)$ with $u_j \in e_j \setminus \{v_j\}$ and $\max\{\|v_j - w_j\|_2, \|u_j - w_j\|_2\} = r$. Since $x(w_j) \le 1$ and $x_j > 1 - \frac{1}{10 n} > 1 - r$, we must have $x(w_j) < x_{j+1}$; from $\|v_j - w_j\|_2 \le r$ we get $x(w_j) \ge x_j - r$, while $|y| \le \varepsilon = \delta / 8$ and $r > 1 / (2n) = 5 n \delta \ge 25\delta$ give $x(w_j) \le x_j - \sqrt{r^2 - \varepsilon^2} < x_j - r + \frac{1}{2}\delta$. Thus
+\[
+x(w_j) \in J_j = \bigl[1 - r - j\delta,\; 1 - r - j\delta + \tfrac{1}{2}\delta\bigr]
+  \qquad (0 \le j \le n - 3).
+\]
+The intervals $J_0, \dots, J_{n-3}$ are pairwise disjoint and lie strictly to the left of $x_{n-2}$ (since $1 - r + \frac{1}{2}\delta < 1 - \frac{1}{2n} + \delta < 1 - (n - 2)\delta = x_{n-2}$), so $w_0, \dots, w_{n-3}$ are pairwise distinct and avoid $\{v_0, \dots, v_{n-2}\}$. At most one equals $v_{n-1} = (0, 0)$, leaving $|S| \ge n - 3$ distinct Steiner vertices, and Theorem~\ref{thm:steiner} yields $m \ge (n - 2) + (n - 3) = 2n - 5$.
+\end{proof}
+
+Combining Proposition~\ref{prop:cap} with Theorem~\ref{thm:upper}(2) proves Theorem~\ref{thm:extremal}(1).
+
+\section{Convex quadrilaterals, \texorpdfstring{$f(4) = 4$}{f(4) = 4}, and refutation of Note~1}\label{sec:quad}
+
+\subsection{Two-triangle criterion and four-triangle upper bound}\label{subsec:q24}
+
+Let $P = \conv\{v_0, v_1, v_2, v_3\}$ be a strictly convex quadrilateral in strict counterclockwise order with $D = \diam(P)$, and let $X = [v_0, v_2] \cap [v_1, v_3]$ be its interior diagonal crossing. Summing the strict triangle inequalities at $X$ yields the opposite-side bound
+\begin{equation}\label{eq:oppside}
+\max\bigl\{\|v_0 - v_1\|_2 + \|v_2 - v_3\|_2,\; \|v_1 - v_2\|_2 + \|v_3 - v_0\|_2\bigr\}
+  < \|v_0 - v_2\|_2 + \|v_1 - v_3\|_2.
+\end{equation}
+
+\begin{proof}[Proof of Theorem~\ref{thm:quad}(1) and the upper bound in~(2)]
+For~(1), if a diagonal has length $D$, splitting along it gives two triangles of diameter $D$; if two distinct sides have length $D$, at least one diagonal separates them and again splits $P$ into two triangles of diameter $D$. Conversely, if $T_0, T_1$ is a $2$-triangle equidiameter triangulation of $P$, Theorem~\ref{thm:steiner} gives $2 + |S| \le 2$, so $S = \emptyset$ and $\{T_0, T_1\}$ is a diagonal split (any two distinct vertex triples not sharing a diagonal overlap near $X$). If neither diagonal equals $D$, Lemma~\ref{lem:sim}(1) forces $r = D$, so each of $T_0$ and $T_1$ contains a boundary edge of length $D$, giving two distinct sides of length $D$.
+
+For the universal upper bound $m_{\min}(P) \le 4$ in~(2) (the lower bound $2 \le m_{\min}(P)$ being Theorem~\ref{thm:lower}), part~(1) settles all cases except when a unique side realizes $D$. After cyclic relabelling and reflection, assume $\|v_0 - v_1\|_2 = D$ strictly exceeds all other sides and diagonals, and $d = \|v_0 - v_2\|_2 \ge \|v_1 - v_3\|_2$. By \eqref{eq:oppside}, $d < D < 2d$ and $\|v_2 - v_3\|_2 < d$:
+\begin{enumerate}[label=(\arabic*)]
+\item If $\|v_1 - v_2\|_2 \le d$, split along $[v_0, v_2]$ at scale $r = d$: both $\Delta(v_0, v_1, v_2)$ and $\Delta(v_0, v_2, v_3)$ have one side equal to $d$, one side at most $d$, and third side at most $D < 2d$, so Lemma~\ref{lem:octave}(1) splits each into at most $2$ triangles of diameter $d$, giving $m \le 4$.
+\item If $\|v_1 - v_2\|_2 > d$, then \eqref{eq:oppside} yields $\|v_3 - v_0\|_2 < d$; split along $[v_1, v_3]$ at scale $r_2 = \|v_1 - v_2\|_2 \in (d, D)$. Then $\Delta(v_1, v_2, v_3)$ has diameter $r_2$ ($1$ triangle), while $\Delta(v_0, v_1, v_3)$ has $\|v_1 - v_3\|_2, \|v_3 - v_0\|_2 \le d < r_2 < \|v_0 - v_1\|_2 = D < 2d < 2 r_2$ and splits into at most $3$ triangles by Lemma~\ref{lem:octave}(2), again giving $m \le 4$. \qedhere
+\end{enumerate}
+\end{proof}
+
+\subsection{The integer counterexample \texorpdfstring{$Q_4$}{Q\_4} and refutation of Note~1}\label{subsec:q4}
+
+Define $Q_4 = \conv\{A, B, C, D\}$ with $A = (0, 0)$, $B = (8, 0)$, $C = (7, 3)$, and $D = (6, 5)$. Since $\cross(A, B, C) = 24$, $\cross(A, B, D) = 40$, $\cross(A, C, D) = 17$, and $\cross(B, C, D) = 1$ are all strictly positive, $Q_4$ is a strictly convex quadrilateral of area $41 / 2 = 20.5$. Its pairwise distances and the conforming $4$-triangle dissection at diameter $r = |AC| = \sqrt{58}$ produced by Subcase~(1) above---with $p = (8 - \sqrt{58}, 0) \in (A, B)$ and $q = (1 - \sqrt{58 / 61})(6, 5) \in (A, D)$---appear in Table~\ref{tab:q4}.
+
+\begin{table}[ht]
+\centering
+\caption{Pairwise distances and explicit $4$-triangle dissection ($r = \sqrt{58} \approx 7.615773$) of $Q_4 = \conv\{(0,0), (8,0), (7,3), (6,5)\}$.}\label{tab:q4}
+\small
+\setlength{\tabcolsep}{4.8pt}
+\begin{tabular}{@{}lrrllr@{}}
+\toprule
+Pair & $\|\cdot\|_2^2$ & $\|\cdot\|_2$ & Triangle / check & Longest side & Area \\
+\midrule
+$AB$ & $64$ & $8.000000$ & $T_1 = \conv\{A, p, C\}$ & $|AC| = \sqrt{58}$ & $0.576340$ \\
+$AD$ & $61$ & $7.810250$ & $T_2 = \conv\{p, B, C\}$ & $|pB| = \sqrt{58}$ & $11.423660$ \\
+$AC$ & $58$ & $7.615773$ & $T_3 = \conv\{A, C, q\}$ & $|AC| = \sqrt{58}$ & $0.211651$ \\
+$BD$ & $29$ & $5.385165$ & $T_4 = \conv\{q, C, D\}$ & $|qD| = \sqrt{58}$ & $8.288349$ \\
+$BC$ & $10$ & $3.162278$ & $|pC|^2 = 68 - 2\sqrt{58} \approx 52.768 < 58$ & --- & --- \\
+$CD$ & $5$  & $2.236068$ & $|qC|^2 \approx 55.199 < 58$; total area $41/2$ & --- & $20.500000$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{proof}[Completion of the proof of Theorem~\ref{thm:quad}]
+By Lemma~\ref{lem:sim}(1) and Table~\ref{tab:q4}, $\diam(Q_4) = 8$ is attained uniquely among vertex pairs by $AB$, so Theorem~\ref{thm:lower} and Theorem~\ref{thm:quad}(1) exclude $m \le 2$. Assume for contradiction that $T_0, T_1, T_2$ is a $3$-triangle equidiameter triangulation of $Q_4$ of common diameter $r \in (0, 8]$.
+
+First, $\{A, B\}$ is the unique diameter-$8$ pair in all of $Q_4$: both $C$ and $D$ lie within $\sqrt{61} < 8$ of every vertex, and no $z \in Q_4$ satisfies $\|z - A\|_2 = \|z - B\|_2 = 8$ (which would force $x(z) = 4$ and $y(z)^2 = 48 > 25 \ge y(z)^2$), so convexity excludes $\|p - q\|_2 = 8$ unless $\{p, q\} = \{A, B\}$. If $r = 8$, then $T_0 = \Delta(A, B, w_0)$ and $T_1 = \Delta(A, B, w_1)$ with $y(w_0), y(w_1) > 0$ would both contain $(4, \min\{y(w_0), y(w_1)\} / 4)$ in their interiors, a contradiction. Hence $r < 8$.
+
+Second, Lemma~\ref{lem:edge} on $[A, B]$ yields $T_{k_0} = \Delta(A, S_0, w_0)$ with $S_0 = (x_s, 0)$ and $0 < x_s \le r < 8$, so $S_0 \in (A, B)$ is a Steiner vertex (by Lemma~\ref{lem:ccw}(4)). For every vertex $p$ of $T_0, T_1, T_2$, Theorem~\ref{thm:steiner} forbids $p \notin \{S_0, A, B, C, D\}$ (else $4 - 2 + 2 \le 3$). Applying Lemma~\ref{lem:edge} to $[B, C]$, $[C, D]$, and $[D, A]$---none of which meets $(A, B)$---shows that each of these three edges belongs in full to some triangle with third vertex in $\{S_0, A, B, C, D\}$.
+
+Third, covering $[D, A]$ forces $r^2 \ge |DA|^2 = 61$, while for $0 < x_s < 8$ we have $|S_0 C|^2 = (7 - x_s)^2 + 9 < 58$ and $|S_0 D|^2 = (6 - x_s)^2 + 25 < 61$. In the triangle $\Delta(B, C, w_{BC})$, $w_{BC} = A$ has $|AB|^2 = 64 > r^2$ and $w_{BC} = D$ has maximum squared side $29 < 61$, forcing $w_{BC} = S_0$ and $r^2 = |S_0 B|^2 = (8 - x_s)^2 \ge 61$, so $8 - x_s \ge \sqrt{61} > 31 / 4$ and $0 < x_s < 1 / 4$. In $T_{k_{CD}} = \Delta(C, D, w_{CD})$, both $w_{CD} = B$ and $w_{CD} = S_0$ give maximum squared side strictly below $61$, forcing $w_{CD} = A$, $T_{k_{CD}} = \Delta(A, C, D)$, and $r^2 = 61$. Finally, in $T_{k_0} = \Delta(A, S_0, w_0)$, non-degeneracy excludes $w_0 \in \{A, S_0, B\}$ and $r^2 = 61 > 58$ excludes $w_0 = C$, forcing $T_{k_0} = \Delta(A, S_0, D)$, which is distinct from $T_{k_{CD}}$ since $\cross(A, C, S_0) = -3 x_s < 0$. However, for $0 < x_s < 1 / 4$, the point $z = (3, \frac{5}{2} - \frac{x_s}{20})$ satisfies $\cross(A, S_0, z) = x_s(\frac{5}{2} - \frac{x_s}{20}) > 0$, $\cross(S_0, D, z) = \frac{1}{20} x_s^2 + \frac{11}{5} x_s > 0$, $\cross(D, A, z) = \frac{3}{10} x_s > 0$, $\cross(A, C, z) = \frac{17}{2} - \frac{7}{20} x_s > 0$, and $\cross(C, D, z) = \frac{17}{2} + \frac{1}{20} x_s > 0$, placing $z \in \intr(T_{k_0}) \cap \intr(T_{k_{CD}})$, a contradiction.
+
+Thus $m_{\min}(Q_4) = 4$, giving $f(4) = 4$, while trivially $f(3) = 1$.
+\end{proof}
+
+\section{Forced diameter collapse and non-convex blow-up}\label{sec:collapse}
+
+\subsection{Forced diameter collapse for \texorpdfstring{$n \ge 6$}{n >= 6}}\label{subsec:coll}
+
+\begin{proof}[Proof of Theorem~\ref{thm:extremal}(2)]
+Fix $n \ge 6$, put $h = \frac{1}{n - 1} \le \frac{1}{5}$ and $\varepsilon = \frac{h}{16}$, and define $x_i = 1 - i h$ and $v_i = (x_i, \varepsilon x_i(1 - x_i))$ for $0 \le i \le n - 1$. Then $P_n = \conv\{v_0, \dots, v_{n-1}\} \subset [0, 1] \times [0, \varepsilon]$ is a strictly convex $n$-gon with $v_{n-1} = (0, 0)$, $v_0 = (1, 0)$, and $\|v_i - v_j\|_2^2 \le (x_i - x_j)^2(1 + \varepsilon^2) \le (1 - h)^2(1 + h^2 / 256) < 1 - h < 1$ for $\{i, j\} \ne \{0, n - 1\}$, so $\diam(P_n) = 1$. For $0 \le j \le n - 2$, write $E_j = [v_{n-2-j}, v_{n-1-j}]$ for the upper-arch edge over $[j h, (j + 1)h]$.
+
+Suppose $T_0, \dots, T_{m-1}$ is an $r$-dissection of $P_n$ with $r \ge 4h$. For $0 \le s \le n - 4$, consider the assertion $\mathcal{B}(s)$: there exist $k'$ and $q, w' \in T_{k'}$ with $q \in E_s$, $s h \le x(q) < (s + 1)h$, $T_{k'} \subseteq \{z \in P_n : x(z) \ge s h\}$, and $x(w') > (s + 3)h$.
+
+At $s = 0$, Lemma~\ref{lem:edge} on $E_0$ gives $T_{k_0} = \Delta(v_{n-2}, u_2, w_0)$ with $0 \le x(u_2) < h$ and $x(w_0) \ge 0$; since $\|v_{n-2} - u_2\|_2 \le h + \varepsilon < 4h \le r$, either $v_{n-2}$ or $u_2$ lies at distance $r$ from $w_0$, forcing $\max\{|x(w_0) - h|, |x(w_0) - x(u_2)|\} \ge 4h - \varepsilon = \frac{63}{16} h$ and hence $x(w_0) > 3h$, establishing $\mathcal{B}(0)$.
+
+Given $\mathcal{B}(s)$ with $s + 2 \le n - 1$, apply Lemma~\ref{lem:edge} to $E_{s+1}$ to obtain $T_k = \Delta(u_1, u_2, w)$ with $x(u_1) = (s + 2)h$, $(s + 1)h \le x(u_2) < (s + 2)h$, and $|x(w) - x(u_j)| \ge \frac{63}{16} h > 3h$ for some $j \in \{1, 2\}$. We cannot have $x(w) < (s + 2)h$: otherwise $x(w) \le x(u_j) - \frac{63}{16} h < s h \le x(q)$, so $k \ne k'$ (as $x \le (s + 2)h < x(w')$ on $T_k$), and setting $u = \frac{1}{2}(u_1 + u_2) \in (u_1, u_2) \subset E_{s+1}$ gives $x(w) < x(q) < (s + 1)h < x(u) < x(w')$. Comparing the heights of $[q, w'] \subset T_{k'}$ and $[w, u] \subset T_k$ over $[x(q), x(u)]$, we have $y_{wu}(x(q)) \le y(q) = y_{qw'}(x(q))$ and, by strict concavity across $(s + 1)h$, $y_{qw'}(x(u)) < y(u) = y_{wu}(x(u))$; hence the segments intersect at a point $z_s \in \intr(T_k) \cap T_{k'}$ (having positive barycentric weights $((1 - t_u)/2, (1 - t_u)/2, t_u)$ in $\Delta(u_1, u_2, w)$), forcing $\intr(T_k) \cap \intr(T_{k'}) \ne \emptyset$, impossible. Thus $x(w) \ge (s + 2)h$, which implies $x(w) \ge x(u_j) + \frac{63}{16} h > (s + 4)h$ and proves $\mathcal{B}(s + 1)$ (while at $s = n - 4$ it gives $x(w) > (n - 4 + 4)h = n h > 1$, contradicting $P_n \subset [0, 1] \times [0, \varepsilon]$). Hence $r < 4h = \frac{4}{n - 1}\diam(P_n)$.
+\end{proof}
+
+\subsection{Non-convex simple quadrilaterals}\label{subsec:nonconvex}
+
+\begin{proof}[Proof of Theorem~\ref{thm:extremal}(3)]
+Every non-convex simple quadrilateral $Q = \Delta(a, b, c) \cup \Delta(a, c, d)$ (with disjoint interiors and reflex vertex $c \in \intr\,\Delta(a, b, d)$) admits a finite $r$-dissection at common diameter $r = \min\{\diam(\Delta(a, b, c)), \diam(\Delta(a, c, d))\} > 0$ by concatenating Theorem~\ref{thm:spectrum}(1) on the two triangles.
+
+Now fix $M \in \mathbb{N}$, set $K = \max\{3M, 4\}$, and form $Q_K = \Delta(a, b, c) \cup \Delta(a, c, d)$ with
+\[
+a = (0, 0), \qquad b = (1, 0), \qquad c = \bigl(K^{-1}, K^{-2}\bigr), \qquad d = \bigl(0, K^{-1}\bigr).
+\]
+Then $\cross(a, b, c) = \cross(a, c, d) = \cross(d, a, c) = K^{-2} > 0$ and $\cross(b, d, c) = (K - 2) K^{-2} > 0$, so $Q_K$ satisfies the predicate \leandecl{IsNonconvexSimpleQuadrilateral}. In any $r$-dissection $T_0, \dots, T_{m-1}$ of $Q_K$, pick $T_{k_d} \ni d$. If some $p \in T_{k_d}$ had $x(p) > 2 / K$, setting $t = (K\, x(p))^{-1} \in (0, 1/2)$ would place $w = \lerp(d, p, t) \in T_{k_d} \subseteq Q_K$ at $x(w) = K^{-1}$ with $y(w) \ge (1 - t) K^{-1} > (2K)^{-1} > K^{-2}$ (as $K \ge 4$), whereas $\max\{y(z) : z \in Q_K,\, x(z) = K^{-1}\} = K^{-2}$, a contradiction. Thus $T_{k_d} \subseteq [0, 2/K] \times [0, 1/K]$, giving $r = \diam(T_{k_d}) \le \sqrt{5} / K < 3 / K$. Applying Lemma~\ref{lem:edge} to $[a, b] \subseteq Q_K$ yields $1 \le m r \le 3m / K$, so $m \ge K / 3 \ge M$ and $m_{\min}(Q_K) \ge M$.
+\end{proof}
+
+\begin{remark}[Convexity threshold and open questions]\label{rem:open}
+Theorems~\ref{thm:upper}--\ref{thm:extremal} determine $f(3) = 1$ and $f(4) = 4$ (with Note~1 of \cite{Nan21} failing on an open neighborhood of $Q_4$) and bracket $f(n)$ between $2n - 5$ and $704 n^3$ for all $n \ge 5$, while constraining the worst-case admissible diameter ratio $\rho(n) = \inf_P \sup\{r / \diam(P) : P \text{ has an } r\text{-dissection}\}$ to $\frac{1}{16 n} \le \rho(n) \le \frac{4}{n - 1}$ for all $n \ge 6$ and showing that a single reflex vertex ($n = 4$) destroys any uniform bound on $m_{\min}$ (in line with the shape dependence of \cite{BB15}). Natural open problems include determining the asymptotic order of $f(n)$ (in particular, whether $f(n) = \Theta(n)$), the exact value of $f(5)$, the sharp limit $\lim_{n \to \infty} n\,\rho(n)$, uniform bounds for strictly conforming (edge-to-edge) equidiameter triangulations \cite{DRS10}, and three-dimensional analogues for convex polytopes with $n$ vertices (compare Note~3 of \cite{Nan21} and \cite{Joo17}).
+\end{remark}
+
+\section{Formal verification in Lean 4}\label{sec:lean}
+
+All definitions, lemmas, and theorems in this paper are formalized from first principles in the 8,547-line Lean~4 file \texttt{Mathoverflow392596.lean} over Mathlib \cite{Mat20} (toolchain \texttt{v4.35.0-rc2}, namespace \leandecl{Mathoverflow392596}), importing only four Mathlib modules:
+\begin{itemize}
+\item \texttt{Mathlib.Analysis.Convex.Hull} and \texttt{Mathlib.Analysis.InnerProductSpace.PiL2},
+\item \texttt{Mathlib.LinearAlgebra.AffineSpace.FiniteDimensional},
+\item \texttt{Mathlib.Analysis.SpecialFunctions.Trigonometric.Inverse}.
+\end{itemize}
+Every proof is free of unproved assumptions, custom axioms, computational reflection, and heartbeat overrides, and depends solely on the three foundational axioms \leandecl{propext}, \leandecl{Classical.choice}, and \leandecl{Quot.sound}. The file contains $210$ declarations ($8$ public definitions on \texttt{\#L48}--\texttt{\#L99}, $190$ private auxiliary lemmas across Modules~1--7 on \texttt{\#L102}--\texttt{\#L8343}, and $12$ exported theorems in Module~8 on \texttt{\#L8344}--\texttt{\#L8547}); Table~\ref{tab:lean} aligns each exported theorem with its paper statement and exact line number.
+
+\begin{table}[ht]
+\centering
+\caption{Exported theorems in \texttt{Mathoverflow392596.lean} (namespace \leandecl{Mathoverflow392596}).}\label{tab:lean}
+\footnotesize
+\setlength{\tabcolsep}{4.2pt}
+\begin{tabular}{@{}llr@{}}
+\toprule
+Result & Lean~4 theorem & Line \\
+\midrule
+Theorem~\ref{thm:spectrum}(1) & \leandecl{triangle_equidiameter_spectrum} & \texttt{\#L8347} \\
+Theorem~\ref{thm:spectrum}(2) & \leandecl{convex_ngon_equidiameter_spectrum} & \texttt{\#L8364} \\
+Theorem~\ref{thm:upper}(1) & \leandecl{thin_convex_ngon_linear_upper_bound} & \texttt{\#L8392} \\
+Theorem~\ref{thm:upper}(2) & \leandecl{convex_ngon_equidiameter_upper_bound} & \texttt{\#L8403} \\
+Problem~\ref{prob:main} & \leandecl{mathoverflow_392596} & \texttt{\#L8411} \\
+Theorem~\ref{thm:lower} & \leandecl{convex_ngon_min_lower_bound_and_sharp} & \texttt{\#L8421} \\
+Theorem~\ref{thm:quad}(1) & \leandecl{convex_quadrilateral_two_iff} & \texttt{\#L8430} \\
+Theorem~\ref{thm:quad}(2) & \leandecl{convex_quadrilateral_classification_and_note1_refutation} & \texttt{\#L8451} \\
+Theorem~\ref{thm:quad}(3) & \leandecl{minimaxEquidiameterTriangles_three_and_four} & \texttt{\#L8479} \\
+Theorem~\ref{thm:extremal}(1) & \leandecl{minimaxEquidiameterTriangles_bounds} & \texttt{\#L8515} \\
+Theorem~\ref{thm:extremal}(2) & \leandecl{convex_ngon_diameter_collapse} & \texttt{\#L8530} \\
+Theorem~\ref{thm:extremal}(3) & \leandecl{nonconvex_simple_quadrilateral_unbounded} & \texttt{\#L8540} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{thebibliography}{DRS10}
+
+\bibitem[BB15]{BB15}
+A.~Bezdek and T.~Bisztriczky,
+\emph{Finding equal-diameter triangulations in polygons},
+Beitr. Algebra Geom. \textbf{56} (2015), no.~2, 541--549,
+DOI \texttt{10.1007/\allowbreak s13366-014-0206-6}.
+
+\bibitem[DRS10]{DRS10}
+J.~A.~De~Loera, J.~Rambau, and F.~Santos,
+\emph{Triangulations},
+Algorithms Comput. Math., vol.~25, Springer, Berlin, 2010,
+DOI \texttt{10.1007/\allowbreak 978-3-642-12971-1}.
+
+\bibitem[Joo17]{Joo17}
+A.~Jo\'os,
+\emph{Finding equal-diameter tetrahedralizations of polyhedra},
+Beitr. Algebra Geom. \textbf{58} (2017), no.~4, 679--698,
+DOI \texttt{10.1007/\allowbreak s13366-017-0344-8}.
+
+\bibitem[Kas89]{Kas89}
+E.~A.~Kasimatis,
+\emph{Dissections of regular polygons into triangles of equal areas},
+Discrete Comput. Geom. \textbf{4} (1989), no.~4, 375--381,
+DOI \texttt{10.1007/\allowbreak BF02187738}.
+
+\bibitem[Mat20]{Mat20}
+The mathlib Community,
+\emph{The Lean mathematical library},
+Proceedings of the 9th ACM SIGPLAN International Conference on Certified Programs and Proofs,
+ACM, New York, 2020, pp.~367--381,
+DOI \texttt{10.1145/\allowbreak 3372885.3373824}.
+
+\bibitem[Mon70]{Mon70}
+P.~Monsky,
+\emph{On dividing a square into triangles},
+Amer. Math. Monthly \textbf{77} (1970), no.~2, 161--164,
+DOI \texttt{10.2307/\allowbreak 2317329}.
+
+\bibitem[Nan21]{Nan21}
+Nandakumar~R,
+\emph{Cutting convex polygons into triangles of same diameter},
+MathOverflow question 392596, asked May~12, 2021 (edited May~18, 2021),
+\url{https://mathoverflow.net/questions/392596}.
+
+\bibitem[NR12]{NR12}
+R.~Nandakumar and N.~Ramana~Rao,
+\emph{Fair partitions of polygons: An elementary introduction},
+Proc. Indian Acad. Sci. Math. Sci. \textbf{122} (2012), no.~3, 459--467,
+DOI \texttt{10.1007/\allowbreak s12044-012-0076-5}.
+
+\end{thebibliography}
+
+\end{document}

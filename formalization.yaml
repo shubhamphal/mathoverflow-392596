@@ -1,0 +1,152 @@
+# yaml-language-server: $schema=https://raw.githubusercontent.com/mathlib-initiative/formalization.yaml/main/schema/formalization.schema.json
+version: "v0.4"
+
+project:
+  name: "Uniform Bounds and Exact Extremal Theory for Equal-Diameter Triangulations of Convex Polygons (MathOverflow 392596)"
+  description: >-
+    Complete, self-contained Lean 4 affirmative resolution of MathOverflow
+    question 392596 (Nandakumar R, May 12, 2021; edited May 18, 2021) and
+    quantitative extremal theory for dissections of strictly convex planar
+    n-gons into non-degenerate closed triangles with pairwise disjoint interiors
+    and a common positive Euclidean diameter, accompanied by
+    paper/mathoverflow_392596.tex. Proves (1) the exact prescribed-diameter
+    spectrum (0, diam(T)] for every triangle and continuum spectrum (0, r_0] for
+    every convex n-gon, (2) a linear 64 n upper bound in the thin-slab regime
+    (width <= diam(P) / (10 n)) via a two-sided chord-arch zipper and the
+    unconditional shape-independent bound f(n) <= 704 n^3 for all n >= 3,
+    (3) the sharp universal non-conforming lower bound m >= n - 2 for all n >= 3
+    via metric angular density, exact convex quadrilateral classification with
+    f(3) = 1 and f(4) = 4, and refutation of the Note 1 three-triangle claim on
+    the integer quadrilateral Q_4 = conv{(0,0), (8,0), (7,3), (6,5)}, and
+    (4) two-sided minimax bounds 2n - 5 <= f(n) <= 704 n^3 for all n >= 5,
+    forced diameter collapse r < (4 / (n - 1)) diam(P) for all n >= 6, and
+    unboundedness of m_min on non-convex simple quadrilaterals.
+  authors:
+    - "Shubham Milind Phal"
+    - "Gemini (Google DeepMind)"
+  license: "Apache-2.0"
+  responsible_maintainers:
+    - "Shubham Milind Phal"
+
+classification:
+  arxiv: ["math.MG", "math.CO"]
+  msc2020: ["52B45", "52A10", "52A40", "52C15", "51M04"]
+
+sources:
+  - title: "Uniform Bounds and Exact Extremal Theory for Equal-Diameter Triangulations of Convex Polygons"
+    authors:
+      - "Shubham Milind Phal"
+      - "Gemini (Google DeepMind)"
+    type: "original-proof"
+    location: "paper/mathoverflow_392596.tex"
+    relationship: "other"
+    note: "Complete, self-contained resolution of MathOverflow question 392596 establishing the uniform polynomial bound f(n) <= 704 n^3, the thin-slab linear bound m_min(P) <= 64 n, prescribed-diameter spectra, non-conforming angular-density lower bounds, exact values f(3) = 1 and f(4) = 4 with refutation of Note 1 on Q_4 = conv{(0,0),(8,0),(7,3),(6,5)}, the Steiner lower bound f(n) >= 2n - 5 (n >= 5), forced diameter collapse r < (4 / (n - 1)) diam(P) (n >= 6), and unboundedness for non-convex simple quadrilaterals, accompanied by paper/mathoverflow_392596.tex and paper/mathoverflow_392596.pdf."
+    license: "Apache-2.0"
+    author_endorsement: "participated"
+  - title: "Cutting convex polygons into triangles of same diameter"
+    contributors:
+      - name: "Nandakumar R"
+        role: "problem-proposer"
+    id: "https://mathoverflow.net/questions/392596"
+    type: "web post"
+    location: "https://mathoverflow.net/questions/392596"
+    relationship: "background"
+    note: "Original MathOverflow question 392596 posed by Nandakumar R on May 12, 2021 (edited May 18, 2021), asking for bounds depending only on n on the least number of equal-diameter triangles partitioning a convex n-vertex polygon, together with Notes 1-4 (including the Note 1 three-triangle claim for convex quadrilaterals)."
+    license: "CC-BY-SA-4.0"
+    author_endorsement: "not-contacted"
+
+environment:
+  language: "lean4"
+  language_version: "leanprover/lean4:v4.35.0-rc2"
+  build_command: "lake build"
+  dependencies:
+    - name: "mathlib"
+      url: "https://github.com/leanprover-community/mathlib4"
+      version: "v4.35.0-rc2"
+
+automation:
+  methods:
+    - method: "agent"
+      models: ["Gemini"]
+      framework: "Google DeepMind multi-agent proving harness"
+      tool_setup: "Gemini multi-agent system discovering and formalizing top-octave triangle splitting, homothetic barycentric grids, fat-regime incenter fans, the two-sided flat-base chord-arch zipper, non-conforming angular-density Steiner counting, convex quadrilateral classification and Q_4 impossibility, parabolic-cap Steiner and diameter-collapse constructions, and non-convex simple quadrilateral blow-up in Mathoverflow392596.lean, and executing independent referee and comparator verification and companion AMS LaTeX paper authoring."
+      cost:
+        wall_time: "approximately 4 hours end-to-end"
+        spend_usd: "not tracked"
+        hardware: "cloud compute"
+      prompting_notes: "Problem sourced from MathOverflow question 392596 (Nandakumar R, 2021); formalized in a single 8,547-line module over 4 selective non-deprecated Mathlib imports without sorry, custom axioms, computational reflection, or heartbeat overrides."
+  spend_usd: "not tracked"
+  notes: "Human author directed problem selection, prior-art verification, and submission review; Gemini agents discovered and formalized the proof in Mathoverflow392596.lean and authored paper/mathoverflow_392596.tex."
+
+fidelity:
+  divergences: "none known"
+
+review:
+  status: "self-assessed"
+  reviewers:
+    - "Shubham Milind Phal"
+  notes: "Verified via the Lean 4 kernel and official comparator against a 122-line pure-Mathlib Challenge.lean across all twelve exported theorems (zero sorry, zero computational reflection, zero heartbeat overrides, strictly standard axioms propext, Classical.choice, Quot.sound), verbatim statement-fidelity and non-vacuity audit against MathOverflow question 392596, independent numerical and exact symbolic verification of Q_4 and all tables, and programmatic declaration and line-number alignment check against paper/mathoverflow_392596.tex."
+
+alignment:
+  namespace: "Mathoverflow392596"
+  statements:
+    - source: "Theorem 1.2(1) (paper/mathoverflow_392596.tex); exact prescribed-diameter spectrum of a triangle"
+      lean: "Mathoverflow392596.triangle_equidiameter_spectrum"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves that a non-degenerate planar triangle T admits an equidiameter triangular dissection of diameter r iff 0 < r <= diam(T)."
+    - source: "Theorem 1.2(2) (paper/mathoverflow_392596.tex); continuum prescribed-diameter spectrum of a convex n-gon"
+      lean: "Mathoverflow392596.convex_ngon_equidiameter_spectrum"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every strictly convex n-gon P (n >= 3) existence of r_0 > 0 such that P admits an equidiameter triangular dissection of diameter r for every r in (0, r_0]."
+    - source: "Theorem 1.3(1) (paper/mathoverflow_392596.tex); thin-slab linear 64 n upper bound"
+      lean: "Mathoverflow392596.thin_convex_ngon_linear_upper_bound"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every strictly convex n-gon P (n >= 3) contained in a strip of width <= diam(P) / (10 n) existence of an equidiameter triangulation with 1 <= m <= 64 n."
+    - source: "Theorem 1.3(2) (paper/mathoverflow_392596.tex); unconditional shape-independent 704 n^3 upper bound"
+      lean: "Mathoverflow392596.convex_ngon_equidiameter_upper_bound"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every n >= 3 and every strictly convex n-gon P existence of an equidiameter triangulation into 1 <= m <= 704 n^3 triangles."
+    - source: "Problem 1.1 and Theorem 1.3(2) (paper/mathoverflow_392596.tex); affirmative resolution of MathOverflow question 392596 (Nandakumar R, 2021)"
+      lean: "Mathoverflow392596.mathoverflow_392596"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every n >= 3 existence of a finite bound B depending only on n such that every strictly convex n-gon admits an equidiameter triangulation into 1 <= m <= B triangles."
+    - source: "Theorem 1.4 (paper/mathoverflow_392596.tex); universal non-conforming n - 2 lower bound and sharpness"
+      lean: "Mathoverflow392596.convex_ngon_min_lower_bound_and_sharp"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every n >= 3 that every equidiameter triangulation of any strictly convex n-gon uses at least n - 2 triangles and exhibits a strictly convex n-gon achieving m_min(P) = n - 2."
+    - source: "Theorem 1.5(1) (paper/mathoverflow_392596.tex); exact characterization of 2-triangle equidiameter convex quadrilaterals"
+      lean: "Mathoverflow392596.convex_quadrilateral_two_iff"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves that a strictly convex quadrilateral admits a 2-triangle equidiameter dissection iff diam(P) is attained by a diagonal or by two distinct boundary sides."
+    - source: "Theorem 1.5(2) (paper/mathoverflow_392596.tex); universal 4-triangle bound and refutation of Note 1 on Q_4"
+      lean: "Mathoverflow392596.convex_quadrilateral_classification_and_note1_refutation"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves 2 <= m_min(P) <= 4 for all strictly convex quadrilaterals and proves that Q_4 = conv{(0,0), (8,0), (7,3), (6,5)} is a strictly convex quadrilateral admitting no equidiameter triangulation with m <= 3 (so m_min(Q_4) = 4)."
+    - source: "Theorem 1.5(3) (paper/mathoverflow_392596.tex); exact minimax values f(3) = 1 and f(4) = 4"
+      lean: "Mathoverflow392596.minimaxEquidiameterTriangles_three_and_four"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves minimaxEquidiameterTriangles 3 = 1 and minimaxEquidiameterTriangles 4 = 4."
+    - source: "Theorem 1.6(1) (paper/mathoverflow_392596.tex); two-sided minimax bounds 2n - 5 <= f(n) <= 704 n^3 for n >= 5"
+      lean: "Mathoverflow392596.minimaxEquidiameterTriangles_bounds"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves 2 * n - 5 <= minimaxEquidiameterTriangles n <= 704 * n ^ 3 for every n >= 5."
+    - source: "Theorem 1.6(2) (paper/mathoverflow_392596.tex); forced O(1/n) diameter collapse for n >= 6"
+      lean: "Mathoverflow392596.convex_ngon_diameter_collapse"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves for every n >= 6 existence of a strictly convex n-gon P whose every equidiameter triangular dissection has common diameter r < (4 / (n - 1)) * diam(P)."
+    - source: "Theorem 1.6(3) (paper/mathoverflow_392596.tex); existence and unboundedness on non-convex simple quadrilaterals"
+      lean: "Mathoverflow392596.nonconvex_simple_quadrilateral_unbounded"
+      module: "Mathoverflow392596"
+      status: "proved"
+      note: "Proves that every non-convex simple quadrilateral admits a finite equidiameter triangulation, while for every M there exists a non-convex simple quadrilateral Q with m_min(Q) >= M."

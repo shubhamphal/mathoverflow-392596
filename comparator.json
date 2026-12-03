@@ -1,0 +1,24 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "Mathoverflow392596.triangle_equidiameter_spectrum",
+    "Mathoverflow392596.convex_ngon_equidiameter_spectrum",
+    "Mathoverflow392596.thin_convex_ngon_linear_upper_bound",
+    "Mathoverflow392596.convex_ngon_equidiameter_upper_bound",
+    "Mathoverflow392596.mathoverflow_392596",
+    "Mathoverflow392596.convex_ngon_min_lower_bound_and_sharp",
+    "Mathoverflow392596.convex_quadrilateral_two_iff",
+    "Mathoverflow392596.convex_quadrilateral_classification_and_note1_refutation",
+    "Mathoverflow392596.minimaxEquidiameterTriangles_three_and_four",
+    "Mathoverflow392596.minimaxEquidiameterTriangles_bounds",
+    "Mathoverflow392596.convex_ngon_diameter_collapse",
+    "Mathoverflow392596.nonconvex_simple_quadrilateral_unbounded"
+  ],
+  "permitted_axioms": [
+    "propext",
+    "Classical.choice",
+    "Quot.sound"
+  ],
+  "enable_nanoda": true
+}
